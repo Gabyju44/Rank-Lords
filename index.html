@@ -5,6 +5,8 @@
 <link rel="preload" as="image" href="avatars/couronne.webp">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#c4164c">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icones/favicon-48.png"><link rel="apple-touch-icon" href="icones/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rank Lord">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -292,7 +294,7 @@ home(){const r=who?null:load("qt-host"),connu=ME.name&&ME.pic&&!renom,fresh=g=>g
  ${inClaude?`<div class="card"><h3>Chacun joue sur son téléphone</h3><p>Ouvre cette adresse sur chaque téléphone :</p><p><b>gabyju44.github.io/Rank-Lords</b></p></div>`:
  `<div class="col">${fresh(r)?btn("rhost","Reprendre la partie "+esc(r.code)):""}
  ${connu?`<h2>Re-bonjour ${esc(ME.name)} !</h2>`:`<label>Ton prénom${fld("name","Ton prénom",16)}</label>`}${faceBox()}${inv?J+btn("create","Créer une autre partie"):btn("create","Créer une partie","go")+J}
- ${connu?btn("renom","Changer de prénom","txt"):""}</div>`}${RULES}`},
+ ${connu?btn("renom","Changer de prénom","txt"):""}${lienInstalle()}</div>`}${RULES}`},
 wait(){return `${SCENE}<div class="col mid"><h2>Connexion…</h2><p>${who==="guest"?"On cherche la partie "+esc(ME.code)+".":"On prépare ta partie."}</p>${btn("menu","Annuler","txt")}</div>`},
 lobby(){const boss=who!=="guest";
  if(boss&&choix)return `${top("Nouveau salon")}<div class="col"><h2>Quelle ambiance ?</h2><p>Choisis un ou plusieurs grands thèmes. Les questions de la partie viendront de là.</p></div>${ambiances()}${btn("choisi",S.set.packs.length||S.nc>4?"Ouvrir le salon":"Choisis au moins un grand thème","go push","",S.set.packs.length||S.nc>4?"":"disabled")}`;
@@ -333,9 +335,13 @@ reveal(){const k=pers(S.king),ok=S.options.indexOf(S.theme),hit=Object.values(S.
 end(){const duel=S.set.mode==="duel",s=[...S.players].sort((a,b)=>b.score-a.score),r=S.team.tot?S.team.ok/S.team.tot:0,b=s.filter(p=>p.score===s[0]?.score);
  return `${top("Partie terminée")}${duel?`<h2>${b.length>1?"Égalité : "+b.map(p=>esc(p.name)).join(" et "):esc(s[0]?.name)+" monte sur le trône"}</h2>${podium(s.map(p=>p.id),b.length<2)}${scores()}`
  :`<div class="mid col">${av2(S.players[0]||{av:0})}<h2>${S.team.ok} sur ${S.team.tot}</h2><p>${r>=.8?"Vous vous connaissez beaucoup trop bien.":r>=.5?"Belle bande de potes, avec quelques zones d'ombre.":r>=.25?"Il va falloir se parler un peu plus.":"Vous êtes sûrs de vous être déjà rencontrés ?"}</p></div>`}
- ${who==="guest"?"<p>L'hôte peut relancer une partie.</p>":btn("lobby","Rejouer","go push")}`}};
+ ${who==="guest"?"<p>L'hôte peut relancer une partie.</p>":btn("lobby","Rejouer","go push")}${lienInstalle()}`}};
 const faceBox=()=>`<div class="face">${av({av:who&&Me?pers(Me.id).av:ME.av??6,pic:ME.pic})}<div class="col">${btn("cam",ME.pic?"Refaire mon avatar":"Créer mon avatar en photo")}${ME.pic?(ME.m?btn("allure",ME.m.genre>0?"Traits plus masculins":"Traits plus féminins","txt"):"")+btn("nopic","Enlever mon avatar","txt"):btn("upload","Choisir une image","txt")}</div></div>`;
 const ambiances=()=>`<div class="amb">${Object.entries(PACKS).map(([k,p])=>btn("pack",`${p.n}<small>${p.d}</small>`,S.set.packs.includes(k)?"sel":"",k,`aria-pressed="${S.set.packs.includes(k)}"`)).join("")}</div>`;
+/* Installation sur l'écran d'accueil : proposée d'un lien, jamais imposée, cachée si c'est déjà fait */
+let invite=null;const installe=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const lienInstalle=()=>inClaude||installe()?"":btn("installe","Installer Rank Lord sur mon téléphone","txt");
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});addEventListener("appinstalled",()=>{invite=null;render()});
 const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
 const av2=n=>`<div style="width:min(190px,50vw)">${av(n)}</div>`;
 const head=()=>top(`${amK()?`<svg viewBox="18 -6 64 34" aria-label="Tu es roi">${CROWN}</svg>`:""}Manche ${S.round+1} sur ${S.total}`);
@@ -412,6 +418,9 @@ const A={
   else if(net)tx(base()+"/in",JSON.stringify({t:"leave",sec:ME.sec}));quit()},
  copy(x,e){const u=location.href.split("#")[0]+"#"+S.code;navigator.clipboard?.writeText(u).then(()=>e.textContent="Lien copié",()=>e.textContent="Copie impossible")},
  pack(k){const s=G.set;s.packs=s.packs.includes(k)?s.packs.filter(p=>p!==k):[...s.packs,k];ME.packs=s.packs;save("qt-me",ME);commit()},choisi(){choix=false;render()},ambiance(){choix=true;render()},scan(){scanne()},
+ async installe(){if(invite){const i=invite;invite=null;i.prompt();return}
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+  overlay(`<div class="top"><span>Installer</span>${btn("stay","Retour")}</div><div class="col mid"><img src="icones/icone-192.png" alt="" width="120" height="120" style="border-radius:26px;margin:auto"><h2>Rank Lord sur ton écran d'accueil</h2></div><div class="card"><ol class="how">${ios?"<li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager, le carré avec une flèche vers le haut.</li><li>Choisis « Sur l'écran d'accueil », puis « Ajouter ».</li>":"<li>Ouvre cette page dans Chrome.</li><li>Touche les trois petits points, en haut à droite.</li><li>Choisis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>"}</ol></div>${ios?"<p>Sur iPhone, l'appli garde sa propre mémoire : tu y referas ton avatar une seule fois.</p>":""}`)},
  mode(k){G.set.mode=k;commit()},turns(k){G.set.turns=+k;commit()},
  tkick(){kicking=!kicking;render()},kick(x){go({t:"kick",x:+x})},
  start(){kicking=false;go({t:"start"})},

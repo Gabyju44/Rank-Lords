@@ -4,6 +4,7 @@ Page statique sans build, servie par GitHub Pages depuis `main` à la racine. To
 
 - `themes.js` : les grands thèmes (`PACKS` : `n` nom, `d` description, `t` liste). Celui qui crée le salon choisit l'ambiance (`ambiances()`), son choix est gardé dans `qt-me`. `index.html` : styles, règles, réseau, écrans. `qrcode.js` (dessine), `jsqr.js` (lit) et `avatar/lib/` : bibliothèques tierces, ne pas modifier.
 - `avatar/analyse.js` mesure le visage sur la photo, `avatar/buste.js` sculpte le personnage 3D (réglages dans `DEF`). Chargés seulement quand on crée un avatar. Aucune question n'est posée au joueur, et la photo ne quitte jamais son téléphone.
+- `icones/` et `manifest.webmanifest` : version installable, nommée « Rank Lord ». Icônes refabriquées par `node tools/icones.js`.
 - `avatars/` : personnages de départ et couronne, refabriqués par `node tools/avatars.js`. À relancer si `buste.js` change, car la couronne et les bustes partagent le même cadrage.
 - La couronne va au roi de la manche et à lui seul (`estRoi`), puis au vainqueur final.
 - Le téléphone de l'hôte fait autorité : `act()` valide toutes les actions, `pub()` est l'état public, `priv()` ce que seul le roi voit. Ne jamais mettre le thème secret dans `pub()` avant la révélation.
@@ -28,4 +29,4 @@ Vision et décisions : `specs/PROJET.md`. La commande s'installe avec `sh tools/
 
 - [ ] Tester avec de vrais téléphones (`specs/instructions/test-vrais-telephones.md`)
 - [ ] Avatar 3D : essayer avec les visages de vrais joueurs (`specs/instructions/avatar-3d.md`)
-- [ ] Icône et plein écran (`specs/instructions/mode-appli.md`)
+- [ ] Icône et plein écran : vérifier sur un vrai iPhone et un vrai Android (`specs/instructions/mode-appli.md`)
