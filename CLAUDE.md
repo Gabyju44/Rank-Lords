@@ -22,4 +22,5 @@ Vision et décisions : `specs/PROJET.md`. La commande s'installe avec `sh tools/
 ## Backlog
 
 - [ ] Tester avec de vrais téléphones (`specs/instructions/test-vrais-telephones.md`)
+- [ ] Avatar 3D et couronne du roi (`specs/instructions/avatar-3d.md`)
 - [ ] Icône et plein écran (`specs/instructions/mode-appli.md`)
