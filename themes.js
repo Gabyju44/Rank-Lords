@@ -151,79 +151,79 @@ Qui lancerait une mode totalement ridicule ?
 Qui rirait en plein cambriolage ?
 Qui ferait le meilleur fromage humain ?
 `},
-noir:{n:"Humour noir",d:"On rit de tout, surtout du pire",t:`
-Qui rirait à son propre enterrement ?
-Qui mourrait de la façon la plus bête ?
-Qui oublierait l'urne de mamie dans le train ?
-Qui serait suspecté en premier dans une affaire de meurtre ?
-Qui cacherait le mieux un corps ?
-Qui serait mangé en premier après un crash d'avion ?
-Qui mangerait les autres en premier après un crash d'avion ?
-Qui demanderait le wifi à un enterrement ?
-Qui se tromperait d'enterrement et resterait pour le buffet ?
-Qui vendrait un rein pour des places de concert ?
-Qui hanterait les autres juste pour les embêter ?
-Qui aurait l'épitaphe la plus gênante ?
-Qui survivrait à tous les autres, par pure méchanceté ?
-Qui négocierait le prix de son cercueil ?
-Qui ferait un selfie avec la Faucheuse ?
-Qui irait en enfer et s'y ferait des amis ?
-Qui serait refusé au paradis pour un détail ?
-Qui léguerait ses dettes à ses amis ?
-Qui serait retrouvé par ses chats au bout de trois semaines ?
-Qui ferait le meilleur tueur en série de documentaire ?
-Qui aurait un fan-club en prison ?
-Qui raterait même son pacte avec le diable ?
-Qui dirait « au moins il ne souffre plus » pour une plante ?
-Qui choisirait la pire musique pour ses obsèques ?
-Qui hériterait et ferait semblant d'être triste ?
-Qui ferait une blague au pire moment à l'hôpital ?
-Qui tomberait dans la tombe en jetant une fleur ?
-Qui aurait déjà préparé la liste des invités à ses funérailles ?
-Qui débrancherait quelqu'un pour charger son téléphone ?
-Qui signerait un testament sans le lire ?
-Qui mettrait une mauvaise note aux pompes funèbres ?
-Qui se vengerait depuis l'au-delà ?
-Qui serait le premier sacrifié par le groupe ?
-Qui empoisonnerait tout le monde sans le faire exprès ?
-Qui aurait le plus de monde à son enterrement, pour vérifier ?
+noir:{n:"Humour noir",d:"Trash, cruel, zéro limite",t:`
+Qui baiserait à l'enterrement de sa propre grand-mère ?
+Qui snifferait les cendres de papi en croyant que c'est de la coke ?
+Qui se branlerait une dernière fois sur son lit de mort ?
+Qui crèverait en chiant, le téléphone à la main ?
+Qui boufferait un pote avant même d'avoir faim ?
+Qui débrancherait sa mère pour toucher l'héritage plus vite ?
+Qui pisserait sur la tombe de son ex ?
+Qui a déjà souhaité la mort de quelqu'un dans cette pièce ?
+Qui découperait un cadavre en écoutant un podcast ?
+Qui finira seul, bouffé par ses chats, et sans manquer à personne ?
+Qui vendrait les organes d'un pote encore tiède ?
+Qui filmerait un accident mortel au lieu d'appeler les secours ?
+Qui draguerait la veuve devant le cercueil ?
+Qui coucherait avec le croque-mort pour avoir une ristourne ?
+Qui ferait le plus de victimes avant de se faire choper ?
+Qui profanerait une tombe pour récupérer une montre ?
+Qui serait enterré dans un sac poubelle par manque de budget ?
+Qui aurait trois personnes à son enterrement, dont le curé ?
+Qui claquerait d'une overdose le jour de sa sortie de désintox ?
+Qui chierait dans l'urne en la prenant pour un pot de chambre ?
+Qui boirait l'eau du bain d'un mort pour cent balles ?
+Qui laisserait crever tout le groupe pour une bière fraîche ?
+Qui garderait un doigt du mort en souvenir ?
+Qui ferait un gosse juste pour avoir un donneur de rein ?
+Qui se taperait la Faucheuse pour gagner dix ans ?
+Qui roulerait sur un piéton puis râlerait pour le pare-chocs ?
+Qui mériterait le plus d'aller cramer en enfer ?
+Qui aurait la mort la plus humiliante aux urgences, un objet dans le cul ?
+Qui gerberait dans le cercueil ouvert ?
+Qui aurait fait le meilleur bourreau, et avec le sourire ?
+Qui mettrait un cadavre sur la voie de covoiturage ?
+Qui rirait en apprenant la mort de son patron ?
+Qui trinquerait à la mort de sa belle-mère ?
+Qui revendrait le fauteuil roulant de mamie avant qu'elle soit froide ?
+Qui manquerait le moins au groupe s'il crevait demain ?
 `},
-adulte:{n:"Humour +18",d:"Osé, entre adultes seulement",t:`
-Qui a le plus d'imagination au lit ?
-Qui fait le plus de bruit au lit ?
-Qui a déjà réveillé les voisins ?
-Qui enverrait une photo coquine à la mauvaise personne ?
-Qui a le tiroir de table de nuit le plus intéressant ?
-Qui s'endormirait en plein milieu ?
-Qui a eu les endroits les plus insolites ?
-Qui commenterait ses performances comme un match ?
-Qui aurait le plus de succès dans un club libertin ?
-Qui rougirait en premier dans un sex-shop ?
-Qui dirait le mauvais prénom au pire moment ?
-Qui garde ses chaussettes au lit ?
-Qui a le plus de coups d'un soir à son actif ?
-Qui raconte sa vie intime sans qu'on demande ?
-Qui cache le mieux ses fantasmes ?
-Qui ferait le meilleur strip-tease ?
-Qui raterait le plus un strip-tease ?
-Qui tenterait un plan à trois sur un malentendu ?
-Qui réussirait le mieux sur un site pour adultes ?
-Qui a le regard le plus coquin ?
-Qui embrasse le mieux ?
-Qui met la playlist la moins sexy au lit ?
-Qui a déjà fait le mur pour une nuit torride ?
-Qui finirait menotté sans la clé ?
-Qui serait surpris en pleine action par ses parents ?
-Qui se baignerait nu en premier ?
-Qui assumerait le mieux une plage naturiste ?
-Qui a les messages les plus chauds dans son téléphone ?
-Qui prend le plus soin de sa lingerie ?
-Qui ferait un bruit gênant au pire moment ?
-Qui demanderait une note à la fin ?
-Qui craquerait pour son ou sa prof de sport ?
-Qui a la plus longue liste d'ex ?
-Qui tiendrait le moins longtemps sans câlin coquin ?
-Qui lirait un roman érotique dans le métro ?
+adulte:{n:"Humour +18",d:"Cru et sans filtre, adultes seulement",t:`
+Qui suce le mieux ?
+Qui lèche le mieux ?
+Qui baise le mieux ?
+Qui est le plus mauvais coup ?
+Qui jouit le plus vite ?
+Qui simule le plus ?
+Qui gueule le plus fort en jouissant ?
+Qui se masturbe le plus ?
+Qui s'est déjà touché en pensant à quelqu'un dans cette pièce ?
+Qui a le porno le plus dégueulasse dans son historique ?
+Qui a déjà baisé dans des toilettes publiques ?
+Qui avale sans discuter ?
+Qui adore se faire attacher et claquer le cul ?
+Qui serait le plus dominateur au pieu ?
+Qui serait le plus soumis au pieu ?
+Qui a la plus grosse collection de sextoys ?
+Qui tenterait la sodomie dès le premier soir ?
+Qui a le plus beau cul ?
+Qui a déjà envoyé le plus de nudes ?
+Qui finirait dans une partouze sans connaître un seul prénom ?
+Qui coucherait avec l'ex d'un pote sans aucun remords ?
+Qui a déjà baisé avec le plus de monde ?
+Qui se ferait payer pour baiser, et ferait fortune ?
+Qui baiserait avec n'importe qui après trois verres ?
+Qui a déjà chopé une saloperie en baisant ?
+Qui péterait en plein cunni ?
+Qui débanderait ou sécherait au pire moment ?
+Qui a la touffe la moins entretenue ?
+Qui tournerait un porno amateur sans hésiter ?
+Qui aimerait mater les autres en train de baiser ?
+Qui baiserait dans la chambre d'amis pendant la soirée ?
+Qui tromperait son couple pour un seul bon coup ?
+Qui tiendrait le moins longtemps sans baiser ?
+Qui a le fantasme le plus tordu ?
+Qui coucherait avec deux personnes de cette pièce en même temps ?
 `},
 amour:{n:"Drague et couple",d:"Crushs, rencards et vie à deux",t:`
 Qui dit « je t'aime » en premier ?
