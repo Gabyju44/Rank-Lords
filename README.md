@@ -13,6 +13,11 @@ Le roi classe les autres selon un thème secret, la table devine lequel.
 Le site se met à jour tout seul après chaque modification de la branche `main`.
 
 `qrcode.js` : QR Code Generator, (c) Kazuhiko Arase, licence MIT.
+`avatar/lib/` : [three.js](https://threejs.org), licence MIT, et [MediaPipe](https://github.com/google-ai-edge/mediapipe) avec ses modèles, (c) Google, licence Apache 2.0.
+
+## Avatars
+
+Une photo devient un personnage 3D, directement sur le téléphone : elle n'est envoyée nulle part. Le premier avatar télécharge environ 15 Mo.
 
 ## Suivre le projet
 

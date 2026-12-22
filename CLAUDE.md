@@ -2,7 +2,10 @@
 
 Page statique sans build, servie par GitHub Pages depuis `main` à la racine. Tout push sur `main` met le site en ligne.
 
-- `themes.js` : les paquets de thèmes (`PACKS`). `index.html` : styles, règles, réseau, écrans. `qrcode.js` : bibliothèque tierce, ne pas modifier.
+- `themes.js` : les paquets de thèmes (`PACKS`). `index.html` : styles, règles, réseau, écrans. `qrcode.js` et `avatar/lib/` : bibliothèques tierces, ne pas modifier.
+- `avatar/analyse.js` mesure le visage sur la photo, `avatar/buste.js` sculpte le personnage 3D (réglages dans `DEF`). Chargés seulement quand on crée un avatar. Aucune question n'est posée au joueur, et la photo ne quitte jamais son téléphone.
+- `avatars/` : personnages de départ et couronne, refabriqués par `node tools/avatars.js`. À relancer si `buste.js` change, car la couronne et les bustes partagent le même cadrage.
+- La couronne va au roi de la manche et à lui seul (`estRoi`), puis au vainqueur final.
 - Le téléphone de l'hôte fait autorité : `act()` valide toutes les actions, `pub()` est l'état public, `priv()` ce que seul le roi voit. Ne jamais mettre le thème secret dans `pub()` avant la révélation.
 - Les joueurs passent par un serveur MQTT public (`BROKERS`), messages chiffrés avec le code de la partie. Si le format des messages change, changer aussi `quitrone/v2`.
 - Dans un cadre (aperçu Claude), seul le mode « un seul téléphone » est proposé.
@@ -22,5 +25,5 @@ Vision et décisions : `specs/PROJET.md`. La commande s'installe avec `sh tools/
 ## Backlog
 
 - [ ] Tester avec de vrais téléphones (`specs/instructions/test-vrais-telephones.md`)
-- [ ] Avatar 3D et couronne du roi (`specs/instructions/avatar-3d.md`)
+- [ ] Avatar 3D : essayer avec les visages de vrais joueurs (`specs/instructions/avatar-3d.md`)
 - [ ] Icône et plein écran (`specs/instructions/mode-appli.md`)

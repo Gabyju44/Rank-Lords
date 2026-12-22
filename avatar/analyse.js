@@ -1,0 +1,73 @@
+/* Mesure un visage sur une photo, sur le téléphone : rien n'est envoyé. */
+import{FaceLandmarker,ImageSegmenter,FilesetResolver}from"./lib/vision_bundle.mjs";
+import{N}from"./buste.js";
+const ici=f=>new URL("./lib/"+f,import.meta.url).href,TAU=Math.PI*2,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
+let outils;
+export const charge=()=>outils||=(async()=>{const w={wasmLoaderPath:ici("vision_wasm_internal.js"),wasmBinaryPath:ici("vision_wasm_internal.wasm")};
+ const f=await FaceLandmarker.createFromOptions(w,{baseOptions:{modelAssetPath:ici("face.task"),delegate:"CPU"},runningMode:"IMAGE",numFaces:4,minFaceDetectionConfidence:.4,outputFaceBlendshapes:true});
+ const[h,q]=await Promise.all(["hair.tflite","personne.tflite"].map(n=>ImageSegmenter.createFromOptions(w,{baseOptions:{modelAssetPath:ici(n),delegate:"CPU"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true})));return{f,h,q}})().catch(e=>{outils=null;throw e});
+const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]??0},lum=c=>.3*c[0]+.59*c[1]+.11*c[2];
+const median=l=>l.length?[0,1,2].map(i=>med(l.map(c=>c[i]))):null;
+
+export async function analyse(img){const{f,h,q}=await charge();
+ let p=null,bs,W=img.width,Hh=img.height;const res=f.detect(img);
+ // le plus grand visage de la photo
+ let best=0;res.faceLandmarks.forEach((l,i)=>{const d=Math.hypot((l[234].x-l[454].x)*W,(l[234].y-l[454].y)*Hh);if(d>best){best=d;p=l;bs=res.faceBlendshapes[i]?.categories}});
+ if(!p)return null;
+ const P=i=>[p[i].x*W,p[i].y*Hh],u=best/2,a=P(33),b=P(263),rot=Math.atan2(b[1]-a[1],b[0]-a[0]),o=P(168),co=Math.cos(rot),si=Math.sin(rot);
+ // repère du visage : x vers la droite, y vers le haut, unité = demi-largeur ; centré entre les tempes
+ const c0=(P(234)[0]+P(454)[0])/2-o[0],loc=i=>{const[x,y]=P(i),X=x-o[0],Y=y-o[1];return[(X*co+Y*si)/u,-(-X*si+Y*co)/u]},cx=(loc(234)[0]+loc(454)[0])/2,L=i=>{const q=loc(i);return[q[0]-cx,q[1]]};
+ // image redressée : 512 px couvrant 4,7 unités, visage au centre
+ const S=512,K=S/4.7,c=document.createElement("canvas");c.width=c.height=S;const g=c.getContext("2d",{willReadFrequently:true});g.fillStyle="#888";g.fillRect(0,0,S,S);{const f=document.createElement("canvas");f.width=f.height=6;f.getContext("2d").drawImage(img,0,0,6,6);g.drawImage(f,0,0,S,S)}g.translate(S/2-cx*K,S*.42);g.scale(K/u,K/u);g.rotate(-rot);g.drawImage(img,-o[0],-o[1]);
+ const px=g.getImageData(0,0,S,S).data,masque=t=>{const r=t.segment(c),l=r.confidenceMasks,k=l[l.length-1],v={w:k.width,h:k.height,d:k.getAsFloat32Array().slice()};r.close?.();return v},ch=masque(h),pe=masque(q),mw=ch.w,mh=ch.h,mask=ch.d;
+ // cheveux = chevelure détectée, sur la personne, et reliée au visage (pas le fond ni le voisin)
+ for(let j=0;j<mh;j++)for(let i=0;i<mw;i++){const v=pe.d[Math.floor(j/mh*pe.h)*pe.w+Math.floor(i/mw*pe.w)];mask[j*mw+i]*=cl((v-.6)*4)}
+ {const vu=new Uint8Array(mw*mh),f=[],E=K/S*mw,ox=mw/2,oy=mh*.42;for(let t=0;t<TAU;t+=.03)for(let r=.5;r<1.25;r+=.03){const y=Math.sin(t)*r;if(y<-.5)continue;const i=Math.round(oy-y*E)*mw+Math.round(ox+Math.cos(t)*r*E);if(mask[i]>.5&&!vu[i]){vu[i]=1;f.push(i)}}
+  while(f.length){const i=f.pop();for(const k of[i-1,i+1,i-mw,i+mw])if(k>=0&&k<vu.length&&!vu[k]&&mask[k]>.5){vu[k]=1;f.push(k)}}for(let i=0;i<vu.length;i++)if(!vu[i])mask[i]=0}
+ const X=x=>S/2+x*K,Y=y=>S*.42-y*K,H=(x,y)=>{const i=Math.round(X(x)/S*mw),j=Math.round(Y(y)/S*mh);return i<0||j<0||i>=mw||j>=mh?0:mask[j*mw+i]};
+ // le point est-il dans la photo d'origine ?
+ const dans=(x,y)=>{const lx=(x+cx)*u,ly=-y*u,ox=o[0]+lx*co-ly*si,oy=o[1]+lx*si+ly*co;return ox>=0&&oy>=0&&ox<W&&oy<Hh};
+ const C=(x,y)=>{const i=(Math.round(Y(y))*S+Math.round(X(x)))*4;return[px[i],px[i+1],px[i+2]]};
+ const zone=(x,y,r,t=()=>true)=>{const l=[];for(let i=-r;i<=r;i+=r/6)for(let j=-r;j<=r;j+=r/6)if(dans(x+i,y+j)&&t(x+i,y+j))l.push(C(x+i,y+j));return l};
+ const nu=(x,y)=>H(x,y)<.2;
+ // photo sous-exposée : on se cale sur ses zones les plus claires, jamais sur la peau
+ const cl98=[];for(let i=0;i<S;i+=5)for(let j=0;j<S;j+=5){const x=(i-S/2)/K,y=(S*.42-j)/K;if(dans(x,y))cl98.push(lum(C(x,y)))}cl98.sort((a,b)=>a-b);
+ const ga=cl(205/(cl98[Math.floor(cl98.length*.98)]||205),1,1.3),cor=v=>v.map(q=>cl(q*ga,0,250));
+ // peau : joues et front, sans les reflets ni les ombres
+ let sk=[...zone(...L(50),.14,nu),...zone(...L(280),.14,nu),...zone(...L(151),.12,nu),...zone(...L(4),.06)];sk.sort((a,b)=>lum(a)-lum(b));const skin=median(sk.slice(sk.length*.35,sk.length*.85))||[200,150,120],Ls=lum(skin);
+ // cheveux : silhouette et ligne d'implantation, direction par direction
+ const chin=-L(152)[1],out=[],line=[];let hp=[];
+ for(let i=0;i<N;i++){const t=i/N*TAU,cs=Math.cos(t),sn=Math.sin(t);let far=0,near=0,gap=0,edge=false;for(let r=.3;r<2.9;r+=.03){const x=cs*r,y=sn*r;if(!dans(x,y)){edge=r>.8;break}if(H(x,y)>.5){if(!near)near=r;far=r;gap=0}else if(near&&(gap+=.03)>.24)break}
+  if(edge&&near&&far>.9)far=Math.max(far,1.32);if(far<.95)near=far=0;out.push(far?cl(far,1.05,2):0);line.push(far?cl(near,.4,1.15):1.15)}
+ for(let x=-2;x<=2;x+=.05)for(let y=-2.6;y<=2;y+=.05)if(dans(x,y)&&Math.min(H(x,y),H(x+.1,y),H(x-.1,y),H(x,y+.1),H(x,y-.1))>.85)hp.push(C(x,y));
+ const lisse=(v,k=2)=>v.map((_,i)=>{let s=0,n=0;for(let d=-k;d<=k;d++){const w=k+1-Math.abs(d);s+=v[(i+d+N)%N]*w;n+=w}return s/n});
+ const haut=out.filter((v,i)=>v>0&&Math.sin(i/N*TAU)>.3).length,tot=out.filter((_,i)=>Math.sin(i/N*TAU)>.3).length,chauve=haut<tot*.35;
+ // cheveux longs : largeur de chaque côté, sous les oreilles
+ let long=null;const bas=[0,0];for(const[k,s]of[[0,1],[1,-1]])for(let y=-.6;y>-2.5;y-=.05){let n=0;for(let x=.45;x<1.9;x+=.05)n+=H(s*x,y)>.5;if(n>2)bas[k]=y;else if(y<bas[k]-.25)break}
+ const bot=Math.min(...bas);if(!chauve&&Math.max(...bas)<-1){const w=[0,1].map(k=>Array.from({length:14},(_,i)=>{const y=-.05-(i/13)*(-.05-bot),s=k?-1:1;let m=0;for(let x=.4;x<2;x+=.04)if(H(s*x,y)>.5)m=x;return m||(bas[k]>-1?.55:.85)}));long={w:w.map(v=>v.map((_,i)=>cl((v[Math.max(0,i-1)]+v[i]*2+v[Math.min(13,i+1)])/4,.55,1.7))),bot:cl(bot,-2.4,-1.1)}}
+ // visage tourné : on rétablit la symétrie ; cheveux courts : rien sous les oreilles
+ const tour=cl((Math.abs(L(4)[0])-.1)*4);{const sy=v=>v.map((q,i)=>mix(q,(q+v[(N/2-i+N)%N])/2,tour)),a=sy(out),b=sy(line);a.forEach((v,i)=>{out[i]=v;line[i]=b[i]});if(!long)out.forEach((v,i)=>{const s=Math.sin(i/N*TAU);if(s<-.3)out[i]=0;else if(s<.3)out[i]=Math.min(v,mix(1.12,1.5,(s+.3)/.6))})}
+ hp.sort((a,b)=>lum(a)-lum(b));const br=[...zone(...L(105),.06),...zone(...L(334),.06)].sort((a,b)=>lum(a)-lum(b)),brow=median(br.slice(0,br.length*.4))||[60,40,30];
+ const hair=(hp.length>60&&median(hp.slice(hp.length*.15,hp.length*.75)))||brow;
+ // boucles : contraste fin dans la chevelure et contour irrégulier
+ let e=0,n=0;for(let x=-1.8;x<1.8;x+=.04)for(let y=-1.5;y<1.8;y+=.04)if(H(x,y)>.9&&dans(x,y)){const l=lum(C(x,y));e+=Math.abs(l-lum(C(x+.05,y)))+Math.abs(l-lum(C(x,y+.05)));n++}
+ let ru=0;const lo=lisse(out,3);out.forEach((v,i)=>{if(v&&Math.sin(i/N*TAU)>0)ru+=Math.abs(v-lo[i])});const gros=lo.filter((_,i)=>Math.sin(i/N*TAU)>.2).reduce((a,b)=>a+b,0)/tot;const grain=n?e/n/(lum(hair)+25):0;
+ const curl=cl((grain-.5)*3)*cl((gros-1.2)*4);
+ // barbe : menton et mâchoire nettement plus sombres que les joues
+ const ba=[...zone(...L(18).map((v,i)=>v-(i?.05:0)),.05),...zone(...L(199),.08),...zone(...L(204),.07),...zone(...L(424),.07),...zone(...L(170),.06),...zone(...L(395),.06)],Lb=lum(median(ba)||skin),mo=lum(median([...zone(...L(164),.05),...zone(...L(92),.04),...zone(...L(322),.04)])||skin);
+ const cj=lum(median([...zone(...L(172),.06),...zone(...L(397),.06),...zone(...L(170),.06),...zone(...L(395),.06)])||skin),poil=v=>cl((.7-v/Ls)*4),beard=Math.min(poil(cj),poil(Lb)+.2),bouc=cl((.76-Lb/Ls)*4),mous=poil(mo);
+ const pl=[mous>.3&&median([...zone(...L(164),.05),...zone(...L(92),.04),...zone(...L(322),.04)]),bouc>.3&&median(zone(...L(199),.08))].filter(Boolean);
+ // lunettes : traits fins sous les yeux, sur le nez et vers les tempes
+ const trait=(f,a,z)=>{let mx=0;for(let t=a;t<z;t+=.012){const q=k=>lum(C(...f(t+k)));mx=Math.max(mx,(Math.min(q(-.06),q(.06))-q(0))/Ls)}return mx};
+ const e1=[0,1].map(k=>L(k?386:159)),ec=[0,1].map(k=>[(L(k?263:33)[0]+L(k?362:133)[0])/2,(L(k?374:145)[1])]);
+ const tr={sous:med([-.12,0,.12].flatMap(d=>ec.map(q=>trait(t=>[q[0]+d,q[1]-t],.13,.42)))),nez:med([-.05,0,.05].map(d=>trait(t=>[d,t],-.3,.16))),tempe:med([.7,.74,.78].flatMap(x=>[1,-1].map(k=>trait(t=>[k*x,t],-.25,.2))))};
+ // vêtement, sous le cou
+ const vt=[];for(let x=-1.7;x<=1.7;x+=.06)for(let y=-chin-1.35;y<-chin-.65;y+=.06)if(dans(x,y)&&H(x,y)<.2&&Y(y)<S-1){const v=C(x,y);if(Math.hypot(...v.map((q,i)=>q-skin[i]))>38)vt.push(v)}
+ const cloth=vt.length>40?cor(median(vt)):null,lunettes=tr.sous>.13&&tr.nez>.13&&tr.sous*tr.nez>.035;
+ const ir=[468,473].flatMap(i=>{const q=L(i),k=Math.abs(L(i===468?469:474)[0]-q[0])*.68;return Array.from({length:16},(_,j)=>C(q[0]+Math.cos(j/16*TAU)*k,q[1]+Math.sin(j/16*TAU)*k*.7-.01))}).filter(v=>lum(v)<170);const iris=(median(ir)||[70,48,36]).map(v=>cl(v*.95,18,150));
+ const D=(a,b)=>Math.hypot(L(a)[0]-L(b)[0],L(a)[1]-L(b)[1]),B=k=>bs?.find(x=>x.categoryName===k)?.score||0,m=(v,d,t,a,z)=>cl(mix(d,v,t),a,z);
+ // on garde les écarts de chacun autour d'un visage moyen, sans les caricaturer
+ return{skin:cor(skin),hair:cor(hair),poil:pl.length?cor(median(pl)):cor(hair),...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,beard,bouc,mous,
+  chin:m(chin-.27,1.2,.8,1.05,1.4),jaw:m(D(172,397)/2,.8,.8,.66,.94),eyeX:m((D(33,263)+D(133,362))/4,.44,.6,.39,.5),eyeO:cl(((D(159,145)+D(386,374))/2/((D(33,133)+D(362,263))/2)-.16)/.24),
+  brow:m((L(105)[1]+L(334)[1])/2+.05,.36,.5,.28,.46),browT:m((D(105,52)+D(334,282))/2*.36,.055,.7,.035,.085),nose:m(D(129,358)/2,.27,.9,.18,.4),noseY:m(L(4)[1]+.06,-.45,.5,-.56,-.36),
+  mouthW:m(D(61,291)/2,.37,.7,.28,.48),mouthY:m((L(13)[1]+L(14)[1])/2+.2,-.76,.5,-.88,-.66),smile:cl(.3+(B("mouthSmileLeft")+B("mouthSmileRight"))*.5)}}

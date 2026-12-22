@@ -13,6 +13,7 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Page statique sur GitHub Pages** : gratuit, et chaque envoi sur `main` met le site à jour.
 - **Le téléphone de l'hôte fait tourner la partie** : aucun serveur à payer. En contrepartie, sa page doit rester ouverte.
 - **Serveurs MQTT publics, messages chiffrés avec le code de la partie** : gratuits, mais sans garantie de disponibilité.
-- **Avatar fabriqué sur le téléphone** : la photo d'origine n'est jamais envoyée.
+- **Avatar 3D fabriqué sur le téléphone**, gratuit et sans aucune question au joueur : la photo d'origine n'est jamais envoyée. Option IA payante écartée.
+- **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
 - **iakaframe allégé** : commandes adaptées au projet, sans serveur Forgejo et sans le réglage qui supprime les demandes d'autorisation.

@@ -2,6 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <title>Qui trône ?</title>
 <meta name="claude:search" content="Jeu d'ambiance en français pour 3 à 12 amis réunis dans la même pièce. À chaque manche, un roi classe les autres joueurs selon un thème secret et la table doit deviner lequel. Chacun peut se faire un avatar à partir d'une photo, et voit son numéro en grand. Se joue chacun sur son téléphone ou sur un seul téléphone qui tourne. Fond framboise, personnages colorés sur un podium. Party game, jeu de soirée, jeu de classement et de déduction.">
+<link rel="preload" as="image" href="avatars/couronne.webp">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#c4164c">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,7 +51,7 @@ label{font-weight:600;display:grid;gap:6px}
 .slots .me{background:var(--sun)}
 .pod{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:6px;text-align:center;font-weight:700}
 .pod>div{display:grid;justify-items:center;gap:4px;line-height:1.15;overflow-wrap:anywhere}
-.pod svg{width:min(88px,24vw);height:auto}
+.pod svg{width:min(96px,26vw);height:auto}
 .pod i{font:400 40px/1 "Lilita One",sans-serif;width:100%;background:var(--sun);color:var(--ink);border-radius:12px 12px 0 0;padding-top:12px}
 .pod .p1 i{height:112px}.pod .p2 i{height:78px;background:#fff}.pod .p3 i{height:56px;background:#ffb3a1}
 .pod .p1{animation:up .5s .3s backwards}.pod .p2{animation:up .5s .15s backwards}.pod .p3{animation:up .5s backwards}
@@ -69,16 +70,15 @@ ol.how{margin:0;padding-left:1.3em;display:grid;gap:8px}
 .top div{display:flex;gap:8px}
 .num{background:#fff;color:var(--ink);border-radius:28px;text-align:center;padding:14px;box-shadow:0 7px 0 var(--deep);font-weight:700}
 .num b{display:block;font:400 clamp(110px,38vw,180px)/.95 "Lilita One",sans-serif}
-.num.max{flex:1;display:grid;align-content:center;gap:10px}.num.max b{font-size:clamp(220px,74vw,380px)}
+.num.max{flex:1;display:grid;align-content:center;gap:10px}.num.max b{font-size:clamp(180px,60vw,320px)}
+.num.max svg{width:110px;height:110px;margin:auto}
+.roue{width:84px;height:84px;border-radius:50%;border:10px solid #fff4;border-top-color:var(--sun);animation:tour 1s linear infinite}@keyframes tour{to{transform:rotate(1turn)}}
 .num.on{background:var(--sun)}
-.face{display:flex;align-items:center;gap:14px}.face>svg{width:92px;height:94px;flex:none}.face .col{flex:1;gap:4px}
-.stage{touch-action:none;cursor:grab;width:min(300px,76vw);margin:auto}
-.stage svg{display:block;width:100%;height:auto;pointer-events:none}
-input[type=range]{padding:0;background:none;accent-color:var(--sun);min-height:44px}
+.face{display:flex;align-items:center;gap:14px}.face>svg{width:96px;height:96px;flex:none}.face .col{flex:1;gap:4px}
 .file{position:fixed;left:-999px;width:1px;opacity:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="head"><ellipse cx="50" cy="51" rx="27" ry="34"/></clipPath></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="rond"><circle cx="50" cy="50" r="48"/></clipPath></defs></svg>
 <input class="file" id="fcam" type="file" accept="image/*" capture="user" tabindex="-1" aria-label="Prendre une photo"><input class="file" id="ffile" type="file" accept="image/*" tabindex="-1" aria-label="Choisir une image">
 <div id="net" role="status"></div><main id="app"></main>
 <script src="qrcode.js"></script>
@@ -98,24 +98,21 @@ const save=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(
 const clean=(s,n)=>String(s??"").replace(/\s+/g," ").trim().slice(0,n);
 const pl=(n,w)=>n+" "+w+(n>1?"s":"");
 
-/* ---------- Personnages ---------- */
+/* ---------- Personnages : bustes 3D, images dans avatars/ ou créées à partir d'une photo ---------- */
 const COL=["#ff9f1c","#3ec6ff","#7ddf64","#ff8fc7","#b69cff","#ffe04d","#ff6b4a","#2fd6b5","#f4c9a0","#8fa8ff","#d7ef4f","#f2f2f2"];
-const SHAPE=["M12 92V46a38 38 0 0 1 76 0v46z","M8 92Q14 18 50 18t42 74z","M14 92V30q0-10 10-10h52q10 0 10 10v62z","M6 92q-2-34 14-40 0-32 30-32t30 32q16 6 14 40z"];
-const face=n=>{const e=n%3,m=(n>>1)%4;
- return `<g fill="#fff"><circle cx="37" cy="48" r="10"/>${e==1?"":'<circle cx="63" cy="48" r="10"/>'}</g><g fill="#2b0615"><circle cx="${e==2?40:37}" cy="50" r="5"/>${e==1?'<path d="M53 48q10-8 20 0" fill="none" stroke="#2b0615" stroke-width="5" stroke-linecap="round"/>':`<circle cx="${e==2?60:63}" cy="50" r="5"/>`}${["<path d='M36 66q14 16 28 0z'/>","<ellipse cx='50' cy='71' rx='7' ry='9'/>","<path d='M38 70q12 8 24-4' fill='none' stroke='#2b0615' stroke-width='5' stroke-linecap='round'/>","<path d='M34 65h32v8q-16 10-32 0z'/><path d='M44 65h12v6h-12z' fill='#fff'/>"][m]}</g>`};
 const CROWN='<path d="M26 26 22 2l16 10L50-4l12 16L78 2l-4 24z" fill="#ffe04d" stroke="#2b0615" stroke-width="3" stroke-linejoin="round"/>';
-const body=(n,k)=>{n=Math.abs(n|0);return `<path d="${SHAPE[(n*3+(n>>2))%4]}" fill="${COL[n%12]}" stroke="#2b0615" stroke-width="3"/>${face(n)}${k?CROWN:""}`};
-const PIC={}; // photos reçues, rangées par identifiant
+const PIC={}; // avatars reçus, rangés par identifiant
 const okPic=x=>typeof x==="string"&&x.length<6e4&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
-const photo=(n,x,k)=>`<path d="M10 93q4-24 40-24t40 24z" fill="${COL[Math.abs(n|0)%12]}" stroke="#2b0615" stroke-width="3"/><g clip-path="url(#head)"><image href="${x}" x="23" y="17" width="54" height="68" preserveAspectRatio="none"/></g><ellipse cx="50" cy="51" rx="27" ry="34" fill="none" stroke="#2b0615" stroke-width="3"/>${k?CROWN:""}`;
-const av=(p,k)=>{const n=typeof p==="object"?p.av:p,x=typeof p==="object"&&(p.pic||PIC[p.ph]);return `<svg viewBox="0 -8 100 102" aria-hidden="true">${okPic(x)?photo(n,x,k):body(n,k)}</svg>`};
-const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label="Trois personnages sur un podium, le premier porte une couronne">
+/* La couronne ne va qu'au roi de la manche ; k la force pour le vainqueur final */
+const estRoi=p=>!!S&&p.id!==undefined&&p.id===S.king&&["choose","rank","vote","reveal"].includes(S.phase);
+const av=(p,k=estRoi(p))=>{const x=p.pic||PIC[p.ph];return `<svg viewBox="0 0 100 100" aria-hidden="true"${k?' class="couronne"':""}><g clip-path="url(#rond)"><image href="${okPic(x)?x:"avatars/"+Math.abs(p.av|0)%12+".jpg"}" width="100" height="100"/></g><circle cx="50" cy="50" r="48" fill="none" stroke="#2b0615" stroke-width="3"/>${k?'<image href="avatars/couronne.webp" width="100" height="100"/>':""}</svg>`};
+const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label="Trois personnages sur un podium, celui du milieu porte une couronne">
 <path d="M200 0 60 270h280z" fill="#a50f40"/><path d="M200 0 130 270h140z" fill="#c4164c"/>
-<g fill="#ffe04d"><path d="M40 40l14 6-6 12zM350 60l12-8 2 14zM96 88l10-4v12zM310 26l12 4-10 8z"/></g><g fill="#3ec6ff"><circle cx="70" cy="22" r="5"/><circle cx="332" cy="104" r="6"/><circle cx="30" cy="110" r="4"/></g>
-<g transform="translate(48 92)">${body(1)}</g><g transform="translate(252 112)">${body(3)}</g><g transform="translate(138 24) scale(1.25)">${body(6,1)}</g>
-<path d="M140 138h120v132H140z" fill="#ffe04d"/><path d="M36 184h104v86H36z" fill="#fff"/><path d="M260 204h104v66H260z" fill="#ffb3a1"/>
-<path d="M240 138h20v132h-20z" fill="#e8bd1c"/><path d="M122 184h18v86h-18z" fill="#e6d3da"/><path d="M346 204h18v66h-18z" fill="#ec917c"/>
-<g fill="#2b0615" font-family="Lilita One,sans-serif" font-size="54" text-anchor="middle"><text x="190" y="206">1</text><text x="80" y="244" font-size="42">2</text><text x="303" y="252" font-size="36">3</text></g></svg></div>`;
+<g fill="#ffe04d"><path d="M40 40l14 6-6 12zM350 60l12-8 2 14zM96 48l10-4v12zM310 26l12 4-10 8z"/></g><g fill="#3ec6ff"><circle cx="70" cy="22" r="5"/><circle cx="332" cy="94" r="6"/><circle cx="24" cy="110" r="4"/></g>
+<image href="avatars/scene-2.webp" x="23" y="72" width="130" height="130"/><image href="avatars/scene-3.webp" x="247" y="88" width="130" height="130"/><image href="avatars/scene-1.webp" x="118" y="0" width="164" height="164"/>
+<path d="M140 156h120v114H140z" fill="#ffe04d"/><path d="M36 196h104v74H36z" fill="#fff"/><path d="M260 212h104v58H260z" fill="#ffb3a1"/>
+<path d="M240 156h20v114h-20z" fill="#e8bd1c"/><path d="M122 196h18v74h-18z" fill="#e6d3da"/><path d="M346 212h18v58h-18z" fill="#ec917c"/>
+<g fill="#2b0615" font-family="Lilita One,sans-serif" font-size="54" text-anchor="middle"><text x="190" y="220">1</text><text x="80" y="248" font-size="42">2</text><text x="303" y="255" font-size="36">3</text></g></svg></div>`;
 
 /* ---------- Règles du jeu (tournent sur le téléphone de l'hôte) ---------- */
 const newGame=(code,local)=>({code,local,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:["tranquille","soiree","absurde"],turns:1},custom:[],used:[],queue:[],round:0});
@@ -216,6 +213,7 @@ const inClaude=!!window.claude||window.parent!==window||/claude/.test(location.h
 let who=null; // "host" | "guest" | "local"
 let G=null,S=null,Me=null,net=null,ME=load("qt-me")||{},pend=null,hostUp=true,err="",screen="home",tries=0,joinT=0;
 let nudge=()=>{},draft={name:ME.name||"",code:""},order=[],oround="",kicking=false,locals=(load("qt-names")||[]).map(p=>typeof p==="string"?{n:p}:p),shown="",timer;
+if(!ME.v3){ME.v3=1;ME.pic=ME.ph="";locals.forEach(p=>delete p.pic)} // anciens avatars découpés
 if(!ME.sec){ME.sec=rid(16);save("qt-me",ME)}
 const base=()=>"quitrone/v2/"+room;
 let run=0; // annule une connexion abandonnée
@@ -273,7 +271,7 @@ const fld=(id,ph,max,extra="")=>`<input id="${id}" value="${esc(draft[id]||"")}"
 const top=l=>`<div class="top"><span class="role">${l}</span><div>${who==="local"||S?.phase==="lobby"?"":btn("invite","Inviter")}${btn("menu","Quitter")}</div></div>`;
 const RULES=`<div class="card"><h3>Comment on joue</h3><ol class="how"><li>À chaque manche, quelqu'un devient roi et choisit un thème en secret.</li><li>Il classe tous les autres, du plus au moins concerné. Chacun voit son numéro s'afficher en grand.</li><li>La table voit le classement, débat, puis chacun vote pour le thème qu'il croit être le bon.</li><li>Bonne réponse : 2 points. Le roi gagne 1 point par joueur qui a trouvé.</li></ol></div>`;
 
-function podium(o,crown){const c=(i,k)=>o[i]===undefined?"<div></div>":`<div class="p${k}">${av(pers(o[i]),crown&&!i)}<span>${esc(pers(o[i]).name)}</span><i>${k}</i></div>`;
+function podium(o,crown){const c=(i,k)=>o[i]===undefined?"<div></div>":`<div class="p${k}">${av(pers(o[i]),!!crown&&!i)}<span>${esc(pers(o[i]).name)}</span><i>${k}</i></div>`;
  return `<div class="pod">${c(1,2)}${c(0,1)}${c(2,3)}</div>${o.length>3?`<ol class="slots">${o.slice(3).map((id,i)=>`<li><b>${i+4}</b>${av(pers(id))}<span>${esc(pers(id).name)}</span></li>`).join("")}</ol>`:""}`}
 
 const V={
@@ -309,7 +307,7 @@ choose(){const k=pers(S.king),mine=Me.id===S.king;
  if(!mine||!Me.themes)return waitK(k,"choisit un thème en secret.");
  return `${head()}<h2>À toi de régner, ${esc(k.name)}</h2><p>Choisis un thème et garde-le pour toi.</p><div class="col">${Me.themes.map(t=>btn("pick",esc(t),"opt",t)).join("")}</div>${btn("reroll","Piocher trois autres thèmes","txt")}`},
 rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.cast.includes(Me.id))return waitK(k,"est en train de vous classer.");const n=myNum();
-  return `${head()}<div class="num max ${n?"on":""}" role="status"><p>${n?"Tu es numéro":esc(k.name)+" réfléchit à ton numéro"}</p><b>${n||"?"}</b><p>${n?(n===1?"Le plus concerné de tous.":n===S.cast.length-1?"Le moins concerné de tous.":"sur "+(S.cast.length-1))+" Montre ton écran aux autres.":S.order.length+" sur "+(S.cast.length-1)+" déjà classés"}</p></div>${who==="host"?btn("skip","Passer son tour","txt"):""}`}
+  return `${head()}<div class="num max ${n?"on":""}" role="status">${av(k)}<p>${esc(k.name)+(n?" te donne le numéro":" réfléchit à ton numéro")}</p><b>${n||"?"}</b><p>${n?(n===1?"Le plus concerné de tous.":n===S.cast.length-1?"Le moins concerné de tous.":"sur "+(S.cast.length-1))+" Montre ton écran aux autres.":S.order.length+" sur "+(S.cast.length-1)+" déjà classés"}</p></div>${who==="host"?btn("skip","Passer son tour","txt"):""}`}
  const key=S.code+S.round+Me.theme;if(oround!==key){oround=key;order=[...(S.order||[])]}
  const c=S.cast.filter(i=>i!==S.king);order=order.filter(i=>c.includes(i));const left=c.filter(i=>!order.includes(i));
  return `${head()}<div class="card"><h3>${esc(Me.theme)}</h3><p>Touche les joueurs dans l'ordre, du plus au moins.</p></div>
@@ -317,23 +315,24 @@ rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.
  <ol class="slots">${c.map((_,i)=>{const p=order[i];return p?`<li style="padding:0"><button data-a="unput" data-x="${p}" aria-label="Retirer ${esc(pers(p).name)}"><b>${i+1}</b>${av(pers(p))}<span>${esc(pers(p).name)}</span></button></li>`:`<li class="void"><b>${i+1}</b><span>${i?i===c.length-1?"Le moins":"":"Le plus"}</span></li>`}).join("")}</ol>
  ${btn("rank",left.length?"Encore "+left.length+" à placer":"Montrer le classement","go","",left.length||pend?"disabled":"")}`},
 vote(){const k=pers(S.king),mine=Me.id===S.king&&who!=="local",done=S.voted.includes(Me.id)||!!pend,inn=who==="local"||S.cast.includes(Me.id),need=S.cast.length-1;
- return `${head()}${who!=="local"&&!mine&&myNum()?`<div class="num on"><p>Tu es numéro</p><b>${myNum()}</b></div>`:""}<h2>Le classement de ${esc(k.name)}</h2>${podium(S.order,1)}
+ return `${head()}${who!=="local"&&!mine&&myNum()?`<div class="num on"><p>Tu es numéro</p><b>${myNum()}</b></div>`:""}${roiBox(k,"Le classement de "+esc(k.name))}${podium(S.order)}
  ${who==="local"?"<p><b>Posez le téléphone au milieu, débattez, puis choisissez une seule réponse.</b></p>":mine?"<p><b>Garde ton air innocent. Pas un mot, pas un sourire.</b></p>"+`<ol class="slots">${S.order.map(i=>`<li>${av(pers(i))}<span>${esc(pers(i).name)}</span>${S.voted.includes(i)?"A voté":"Réfléchit"}</li>`).join("")}</ol>`:!inn?"<p><b>Tu joues dès la prochaine manche.</b></p>":done?"<p><b>C'est voté.</b></p>":"<p><b>Quel était le thème ? Un seul vote.</b></p>"}
  ${mine||!inn||done?"":`<div class="col">${S.options.map((t,i)=>btn("vote",esc(t),"opt",i)).join("")}</div>`}
  ${who==="local"?"":`<p>${S.voted.length} sur ${need} ont voté</p>`}${who==="host"?btn("force","Révéler sans attendre","txt"):""}`},
 reveal(){const k=pers(S.king),ok=S.options.indexOf(S.theme),hit=Object.values(S.votes).filter(x=>x===ok).length,n=who==="local"?1:S.cast.length-1,mine=Me.id===S.king&&who!=="local",my=S.votes[Me.id];
  const t=who==="local"?hit?"Trouvé !":"Raté !":mine?hit?`${hit} sur ${n} ont trouvé`:"Personne n'a trouvé":my===undefined?"Le thème était":my===ok?"Bien vu !":"Raté !";
  const last=S.round+1>=S.total;
- return `${head()}<h2>${t}</h2><div class="card"><p>Le thème de ${esc(k.name)}</p><h3 style="font-size:28px">${esc(S.theme)}</h3></div>${podium(S.order,1)}
+ return `${head()}<h2>${t}</h2>${roiBox(k,"Le thème de "+esc(k.name))}<div class="card"><h3 style="font-size:28px">${esc(S.theme)}</h3></div>${podium(S.order)}
  ${who==="local"?hit?"":`<p>Vous aviez dit : ${esc(S.options[S.votes[0]])}</p>`:`<div class="col">${S.options.map((o,i)=>{const v=Object.keys(S.votes).filter(x=>S.votes[x]===i).map(x=>esc(pers(+x).name));return v.length||i===ok?`<div class="opt ${i===ok?"ok":"no"}" style="border-radius:16px;padding:12px 18px">${esc(o)}<small>${v.join(", ")||"Aucun vote"}</small></div>`:""}).join("")}</div>`}
  ${who!=="local"&&S.set.mode==="duel"?scores():`<p><b>Score de la table : ${S.team.ok} sur ${S.team.tot}</b></p>`}
  ${who==="guest"?"<p>L'hôte passe à la suite.</p>":btn("next",last?"Voir le résultat":"Manche suivante","go")}`},
 end(){const duel=who!=="local"&&S.set.mode==="duel",s=[...S.players].sort((a,b)=>b.score-a.score),r=S.team.tot?S.team.ok/S.team.tot:0,b=s.filter(p=>p.score===s[0]?.score);
  return `${top("Partie terminée")}${duel?`<h2>${b.length>1?"Égalité : "+b.map(p=>esc(p.name)).join(" et "):esc(s[0]?.name)+" monte sur le trône"}</h2>${podium(s.map(p=>p.id),b.length<2)}${scores()}`
- :`<div class="mid col">${av2(S.players[0]||0)}<h2>${S.team.ok} sur ${S.team.tot}</h2><p>${r>=.8?"Vous vous connaissez beaucoup trop bien.":r>=.5?"Belle bande de potes, avec quelques zones d'ombre.":r>=.25?"Il va falloir se parler un peu plus.":"Vous êtes sûrs de vous être déjà rencontrés ?"}</p></div>`}
+ :`<div class="mid col">${av2(S.players[0]||{av:0})}<h2>${S.team.ok} sur ${S.team.tot}</h2><p>${r>=.8?"Vous vous connaissez beaucoup trop bien.":r>=.5?"Belle bande de potes, avec quelques zones d'ombre.":r>=.25?"Il va falloir se parler un peu plus.":"Vous êtes sûrs de vous être déjà rencontrés ?"}</p></div>`}
  ${who==="guest"?"<p>L'hôte peut relancer une partie.</p>":btn("lobby","Rejouer","go push")}`}};
-const faceBox=()=>`<div class="face">${av({av:who&&Me?pers(Me.id).av:ME.av??6,pic:ME.pic})}<div class="col">${btn("cam",ME.pic?"Refaire mon avatar":"Créer mon avatar en photo","","me")}${btn("upload","Choisir une image","txt","me")}${ME.pic?btn("nopic","Enlever ma photo","txt"):""}</div></div>`;
-const av2=n=>`<div style="width:min(190px,50vw)">${av(n,1)}</div>`;
+const faceBox=()=>`<div class="face">${av({av:who&&Me?pers(Me.id).av:ME.av??6,pic:ME.pic})}<div class="col">${btn("cam",ME.pic?"Refaire mon avatar":"Créer mon avatar en photo","","me")}${btn("upload","Choisir une image","txt","me")}${ME.pic?btn("nopic","Enlever mon avatar","txt"):""}</div></div>`;
+const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
+const av2=n=>`<div style="width:min(190px,50vw)">${av(n)}</div>`;
 const head=()=>top(`${amK()?`<svg viewBox="18 -6 64 34" aria-label="Tu es roi">${CROWN}</svg>`:""}Manche ${S.round+1} sur ${S.total}`);
 const amK=()=>S&&["choose","rank","vote","reveal"].includes(S.phase)&&Me?.id===S.king&&!(S.phase==="choose"&&who==="local"&&shown!=="k"+S.round);
 const myNum=()=>(S.order||[]).indexOf(Me.id)+1;
@@ -355,43 +354,19 @@ function render(){
  if(id){const e=document.getElementById(id);if(e){e.focus({preventScroll:true});try{e.setSelectionRange(sel,sel)}catch{}}}}
 let asking=false;
 const overlay=h=>{asking=true;document.body.className="";app.innerHTML=render.last=h;scrollTo(0,0)};
-/* ---------- Photo vers avatar : tout se passe sur le téléphone ---------- */
-const W=160,H=200;let cam=null,camFor="me",raf=0;
-const cv=document.createElement("canvas");cv.width=W;cv.height=H;
-function toon(d,mode,col){const n=W*H,f=new Float32Array(n*3),L=new Float32Array(n),lum=(r,g,b)=>.3*r+.59*g+.11*b;
- const hist=new Uint32Array(256);for(let i=0;i<n;i++)hist[lum(d[i*4],d[i*4+1],d[i*4+2])|0]++;
- let lo=0,hi=255,a=0;while(a<n*.03)a+=hist[lo++];a=0;while(a<n*.03)a+=hist[hi--];const k=Math.min(2.2,235/Math.max(40,hi-lo));
- for(let i=0;i<n;i++)for(let c=0;c<3;c++)f[i*3+c]=Math.max(0,Math.min(255,(d[i*4+c]-lo)*k+12));
- for(let pass=0;pass<2;pass++){const o=f.slice();for(let y=0;y<H;y++)for(let x=0;x<W;x++){const p=(y*W+x)*3;let r=0,g=0,b=0,w=0;
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const q=(Y*W+X)*3,e=Math.abs(o[p]-o[q])+Math.abs(o[p+1]-o[q+1])+Math.abs(o[p+2]-o[q+2]),t=1/(1+(e/42)**2);r+=o[q]*t;g+=o[q+1]*t;b+=o[q+2]*t;w+=t}
-  f[p]=r/w;f[p+1]=g/w;f[p+2]=b/w}}
- for(let i=0;i<n;i++)L[i]=lum(f[i*3],f[i*3+1],f[i*3+2]);
- const C=[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)),ink=[43,6,21],tones=[ink,C.map(c=>c*.55),C,[255,250,240]];
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,l=L[i],at=(X,Y)=>L[Math.max(0,Math.min(H-1,Y))*W+Math.max(0,Math.min(W-1,X))];
-  const e=Math.hypot(at(x+1,y)-at(x-1,y),at(x,y+1)-at(x,y-1)),m=(at(x-3,y)+at(x+3,y)+at(x,y-3)+at(x,y+3))/4-l;
-  const line=Math.min(.85,Math.max(0,(e-34)/70)+Math.max(0,(m-9)/26));
-  let out;if(mode==="pop")out=tones[l<62?0:l<118?1:l<186?2:3];
-  else{const st=44,z=l/st,fl=Math.floor(z),t=Math.max(0,Math.min(1,(z-fl-.4)*5)),q=Math.min(250,(fl+t)*st+20),g=q/Math.max(12,l);out=[0,1,2].map(c=>q+(f[i*3+c]*g-q)*1.4)}
-  for(let c=0;c<3;c++)d[i*4+c]=out[c]*(1-line)+ink[c]*line}}
+/* ---------- Photo vers avatar 3D : tout se passe sur le téléphone, sans réglage ---------- */
+let camFor="me",essai=0;
+const atelier=()=>Promise.all([import("./avatar/analyse.js"),import("./avatar/buste.js")]).then(([a,b])=>a.charge().then(()=>({analyse:a.analyse,rendu:b.rendu})));
 const camCol=()=>COL[(camFor==="me"?(who&&Me?pers(Me.id).av:ME.av??6):+camFor)%12];
-function camDraw(){raf=0;if(!cam)return;const c=cv.getContext("2d",{willReadFrequently:true}),k=Math.max(W/cam.img.width,H/cam.img.height)*cam.z,w=cam.img.width*k,h=cam.img.height*k;
- cam.x=Math.max(-(w-W)/2,Math.min((w-W)/2,cam.x));cam.y=Math.max(-(h-H)/2,Math.min((h-H)/2,cam.y));
- c.drawImage(cam.img,(W-w)/2+cam.x,(H-h)/2+cam.y,w,h);
- if(cam.mode!=="photo"){const d=c.getImageData(0,0,W,H);toon(d.data,cam.mode,camCol());c.putImageData(d,0,0)}
- cam.out=cv.toDataURL("image/jpeg",.82);$(".stage image")?.setAttribute("href",cam.out)}
-const camSoon=()=>raf||(raf=requestAnimationFrame(camDraw));
-function camScreen(){const n=COL.indexOf(camCol());
- overlay(`<div class="top"><span>${camFor==="me"?"Mon avatar":"Avatar de "+esc(locals[camFor]?.n)}</span>${btn("camno","Annuler")}</div><h2>Mets ton visage dans l'ovale</h2>
- <div class="stage"><svg viewBox="0 -8 100 102" aria-label="Aperçu de l'avatar">${photo(n,"data:,",0)}</svg></div><p class="mid">Glisse pour déplacer.</p>
- <label>Zoom<input id="zoom" type="range" min="1" max="5" step=".02" value="${cam.z}"></label>
- <div class="row">${[["bd","Dessin"],["pop","Pop"],["photo","Photo"]].map(([k,l])=>btn("camode",l,"chip"+(cam.mode===k?" sel":""),k,`aria-pressed="${cam.mode===k}"`)).join("")}</div>
- ${btn("camok","C'est moi !","go")}${btn("recam","Reprendre une photo","txt")}`);camDraw()}
-for(const f of[$("#fcam"),$("#ffile")])f.addEventListener("change",()=>{const x=f.files[0];f.value="";if(!x)return;const u=URL.createObjectURL(x),i=new Image;
- i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);cam={img:c,x:0,y:0,z:1.4,mode:cam?.mode||"bd"};camScreen()};
- i.onerror=()=>{URL.revokeObjectURL(u);overlay(`<div class="col" style="margin:auto 0"><h2>Image illisible</h2><p>Essaie avec une autre photo, en JPEG ou PNG.</p>${btn("stay","D'accord","go")}</div>`)};i.src=u});
-app.addEventListener("pointerdown",e=>{const s=e.target.closest(".stage");if(!s||!cam)return;s.setPointerCapture(e.pointerId);cam.drag=[e.clientX,e.clientY,cam.x,cam.y,W/(s.clientWidth*.54)]});
-app.addEventListener("pointermove",e=>{const d=cam?.drag;if(!d)return;cam.x=d[2]+(e.clientX-d[0])*d[4];cam.y=d[3]+(e.clientY-d[1])*d[4];camSoon()});
-for(const t of["pointerup","pointercancel"])app.addEventListener(t,()=>{if(cam)cam.drag=null});
+const rate=(t,p)=>overlay(`<div class="col" style="margin:auto 0"><h2>${t}</h2><p>${p}</p>${btn("recam","Reprendre une photo","go")}${btn("stay","Retour")}</div>`);
+const image=f=>new Promise((ok,non)=>{const u=URL.createObjectURL(f),i=new Image;i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};i.onerror=()=>{URL.revokeObjectURL(u);non(Error("image"))};i.src=u});
+async function fabrique(f){const n=++essai,pour=camFor;
+ overlay(`<div class="col mid" style="margin:auto 0"><div class="roue"></div><h2>On sculpte ton avatar…</h2><p>La première fois prend un peu plus de temps.</p>${btn("stay","Annuler","txt")}</div>`);
+ try{const[c,t]=await Promise.all([image(f),atelier()]);await new Promise(r=>setTimeout(r,30));if(n!==essai)return;const m=await t.analyse(c);if(n!==essai)return;
+  if(!m)return rate("On ne voit pas ton visage","Mets-toi bien en face, avec un peu de lumière.");
+  const x=t.rendu(m,{fond:camCol()});if(!okPic(x))throw Error("rendu");asking=false;if(pour==="me")setPic(x);else if(locals[pour]){locals[pour].pic=x;save("qt-names",locals)}A.stay()}
+ catch(e){console.warn("avatar",e);if(n===essai)rate("L'avatar n'a pas pu se créer","Vérifie ta connexion et réessaie. Tu peux aussi jouer avec ton personnage actuel.")}}
+for(const f of[$("#fcam"),$("#ffile")])f.addEventListener("change",()=>{const x=f.files[0];f.value="";if(x)fabrique(x)});
 function setPic(x){ME.pic=x;ME.ph=x?rid(6):"";save("qt-me",ME);if(who==="host"){const p=P(G,Me.id),old=p.ph;if(act(G,Me.id,{t:"photo",x,ph:ME.ph},true)){if(old)tx(base()+"/a/"+old,"",true);pushPic(p);commit()}}else if(who==="guest")nudge()}
 function ask(){if(screen==="wait"&&!S)return quit();
  overlay(`<div class="col" style="margin:auto 0"><h2>Quitter la partie ?</h2><p>${who==="host"?"Tu es l'hôte : la partie s'arrête pour tout le monde.":who==="local"?"La partie sera effacée.":"Tu pourras revenir avec le code."}</p>${btn("stay","Rester","go")}${btn("bye","Quitter")}</div>`)}
@@ -404,12 +379,10 @@ const A={
  local(){screen="setup";err="";render()},back(){screen="home";render()},
  unname(x){locals.splice(+x,1);save("qt-names",locals);render()},
  lstart(){who="local";G=newGame("",true);G.set.mode="coop";locals.forEach((p,i)=>Object.assign(addPlayer(G,p.n,"",i),p.pic?{pic:p.pic,ph:rid(6)}:{}));shown="";awake();commit()},
- cam(x){camFor=x;$("#fcam").click()},upload(x){camFor=x;$("#ffile").click()},recam(){$("#fcam").click()},
- camode(k){cam.mode=k;camScreen()},camno(){cam=null;A.stay()},
- camok(){if(raf){cancelAnimationFrame(raf);camDraw()}const x=cam.out;cam=null;asking=false;if(camFor==="me")setPic(x);else if(locals[camFor]){locals[camFor].pic=x;save("qt-names",locals)}A.stay()},
+ cam(x){camFor=x;atelier().catch(()=>{});$("#fcam").click()},upload(x){camFor=x;atelier().catch(()=>{});$("#ffile").click()},recam(){$("#fcam").click()},
  nopic(){setPic("");A.stay()},
  invite(){overlay(`<div class="top"><span>Inviter</span>${btn("stay","Retour")}</div><h2>Il reste de la place</h2>${invCard()}<p>On peut arriver en pleine partie : on joue dès la manche suivante.</p>`)},
- menu(){ask()},stay(){asking=false;cam=null;render.last="";render()},
+ menu(){ask()},stay(){asking=false;essai++;render.last="";render()},
  bye(){asking=false;if(who==="host"){const b=base();for(const p of G.players){tx(b+"/p/"+p.sec,"",true);if(p.ph)tx(b+"/a/"+p.ph,"",true)}tx(b+"/state","",true);tx(b+"/host","",true);save("qt-host",null)}
   else if(who==="local")save("qt-local",null);else if(net)tx(base()+"/in",JSON.stringify({t:"leave",sec:ME.sec}));quit()},
  copy(x,e){const u=location.href.split("#")[0]+"#"+S.code;navigator.clipboard?.writeText(u).then(()=>e.textContent="Lien copié",()=>e.textContent="Copie impossible")},
@@ -424,7 +397,7 @@ const A={
  vote(x){const r=S.round;go({t:"vote",x:+x,r},()=>S?.phase!=="vote"||S.round!==r||S.voted.includes(Me.id))},
  force(){go({t:"force"})},skip(){go({t:"skip"})},next(){shown="";go({t:"next"})},lobby(){go({t:"lobby"})}};
 app.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)A[b.dataset.a](b.dataset.x,b)});
-app.addEventListener("input",e=>{if(e.target.id==="zoom"&&cam){cam.z=+e.target.value;camSoon();return}draft[e.target.id]=e.target.value});
+app.addEventListener("input",e=>{draft[e.target.id]=e.target.value});
 app.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code")A.join();else if(e.key==="Enter"&&e.target.id==="name"&&!draft.code)A.create()});
 app.addEventListener("submit",e=>{e.preventDefault();const i=e.target.querySelector("input"),x=clean(i.value,90);if(!x)return;
  if(e.target.id==="fname"){if(locals.length<12&&!locals.some(p=>p.n.toLowerCase()===x.toLowerCase())){locals.push({n:x});save("qt-names",locals)}}else go({t:"theme",x});
