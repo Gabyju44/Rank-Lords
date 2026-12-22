@@ -8,3 +8,18 @@ Page statique sans build, servie par GitHub Pages depuis `main` à la racine. To
 - Dans un cadre (aperçu Claude), seul le mode « un seul téléphone » est proposé.
 - Noms, thèmes et dessins sont originaux : ne pas reprendre ceux d'un jeu du commerce.
 - Avant de pousser : `npm i` puis `npm test`.
+
+## Méthode (iakaframe, allégée)
+
+1. **Cadrer** : une idée non triviale devient une fiche dans `specs/instructions/` (`/iaka-cadre`), validée avant de coder. Une petite retouche n'en a pas besoin.
+2. **Faire** : petits commits en français, sans élargir le périmètre.
+3. **Vérifier** : `/iaka-qualite`.
+4. **Mettre en ligne** : pousser sur `main` met le jeu en ligne tout de suite, donc seulement ce que la personne a demandé ou validé.
+5. **Noter** : `/iaka-etat` en fin de séance.
+
+Vision et décisions : `specs/PROJET.md`. La commande s'installe avec `sh tools/iakaframe.sh`. Ne pas lancer `iakaframe init --force`, `onboard` ni `update` ici : ils écrasent ce fichier ou visent un serveur Forgejo privé. Ne pas ajouter `defaultMode: bypassPermissions`.
+
+## Backlog
+
+- [ ] Tester avec de vrais téléphones (`specs/instructions/test-vrais-telephones.md`)
+- [ ] Icône et plein écran (`specs/instructions/mode-appli.md`)

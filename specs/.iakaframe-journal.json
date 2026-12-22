@@ -1,0 +1,12 @@
+[
+  {
+    "date": "2026-12-22 22:57",
+    "reason": "pause",
+    "version": "-",
+    "branch": "main",
+    "commit": "a91fb55 Ajoute le jeu Qui trône ?",
+    "dirty": true,
+    "files": 21,
+    "note": "Jeu en ligne, maquette de l'appli prête, méthode iakaframe ajoutée"
+  }
+]

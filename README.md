@@ -13,3 +13,8 @@ Le roi classe les autres selon un thème secret, la table devine lequel.
 Le site se met à jour tout seul après chaque modification de la branche `main`.
 
 `qrcode.js` : QR Code Generator, (c) Kazuhiko Arase, licence MIT.
+
+## Suivre le projet
+
+Dans Claude Code : `/iaka-brief` (où on en est), `/iaka-cadre` (préparer une idée), `/iaka-qualite` (vérifier), `/iaka-etat` (noter où on s'arrête), `/iaka-recap` (résumer la séance).
+Ces commandes s'appuient sur [iakaframe](https://github.com/iakasju/iakaframe), licence MIT.
