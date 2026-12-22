@@ -1,5 +1,5 @@
 // Joue de vraies parties avec des téléphones simulés.
-// node tests/e2e.js multi 9001   puis   node tests/e2e.js solo 9101
+// node tests/e2e.js multi 9001   puis   node tests/e2e.js retour 9101
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),aedes=require('aedes')(),{WebSocketServer,createWebSocketStream}=require('ws');
 const path=require('path'),root=path.join(__dirname,'..'),out=path.join(require('os').tmpdir(),'qui-trone-');
 const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',wasm:'application/wasm',jpg:'image/jpeg',webp:'image/webp'};
@@ -45,12 +45,15 @@ await ps[0].click('[data-a=start]');await ps[3].fill('#code',code);await ps[3].c
 await ps[0].click('[data-a=menu]');await ps[0].click('[data-a=bye]');await ps[1].waitForSelector('text=La partie est terminée');ok(1,'fermeture');
 ok(!seen.some(x=>/players|image\/jpeg|Léa|Tom/.test(x)||x.includes(code)),'rien en clair sur '+seen.length+' messages');await ps[2].fill('#code','ZZZZZZ');await ps[2].click('[data-a=join]');await ps[2].waitForSelector('text=Aucune partie trouvée',{timeout:20000});ok(1,'code inconnu');
 }
-if(part==='solo'){// un seul téléphone, dans le cadre Claude
-const l=await mk();await l.addInitScript(()=>window.claude={});await l.goto(U);ok(!(await l.locator('[data-a=create]').count()),'pas de réseau dans Claude');await l.click('[data-a=local]');
-for(const n of['Ana','Bob','Cléo','Dan','Eve']){await l.fill('#lname',n);await l.keyboard.press('Enter')}
-{const[fc]=await Promise.all([l.waitForEvent('filechooser'),l.locator('[data-a=cam]').nth(1).click()]);await fc.setFiles(face);await l.waitForSelector('.slots image[href^=data]',{timeout:40000});ok(1,'avatar sur un seul téléphone')}await l.screenshot({path:out+'setup.png'});await l.click('[data-a=lstart]');await l.click('[data-a=start]');
-for(let r=0;r<5;r++){if(r==0){await roi(l,'Passe le téléphone','un seul téléphone');await l.screenshot({path:out+'pass.png'})}await l.click('[data-a=show]');await l.locator('[data-a=pick]').first().click();while(await l.locator('[data-a=put]').count())await l.locator('[data-a=put]').first().click();await l.click('[data-a=rank]');await l.locator('[data-a=vote]').first().click();await l.click('[data-a=next]')}
-ok(await l.locator('text=Partie terminée').count(),'un seul téléphone');
-for(const w of[360]){await l.setViewportSize({width:w,height:700});ok(await l.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'largeur '+w)}
+if(part==='retour'){// un téléphone déjà venu est reconnu, sans compte ni nouvelle photo
+const l=await mk(),h=await mk(),h2=await mk();await l.goto(U);await l.fill('#name','Ana');await l.setInputFiles('#fcam',face);await l.waitForSelector('text=Refaire mon avatar',{timeout:40000});await l.click('[data-a=create]');await l.waitForSelector('.code');await l.click('[data-a=menu]');await l.click('[data-a=bye]');await l.waitForSelector('text=Re-bonjour Ana');
+const pic=()=>l.locator('.face image').first().getAttribute('href'),un=await pic();await l.click('[data-a=allure]');await l.waitForFunction(x=>document.querySelector('.face image').getAttribute('href')!==x,un);ok(1,'traits du personnage modifiables');const deux=await pic();
+await l.goto('about:blank');await l.goto(U);await l.waitForSelector('text=Re-bonjour Ana');ok(await pic()===deux&&!(await l.locator('#name').count()),'prénom et avatar retrouvés');await l.screenshot({path:out+'retour.png'});
+await l.click('[data-a=renom]');await l.fill('#name','Anna');await l.setViewportSize({width:360,height:700});ok(await l.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'largeur 360');
+await h.goto(U);await h.fill('#name','Bob');await h.click('[data-a=create]');const code=(await h.textContent('.code')).trim();
+await l.goto('about:blank');await l.goto(U+'#'+code);await l.waitForSelector('text=Vos propres');await h.waitForSelector('.people image[href^=data]');ok(1,'lien scanné : entrée directe avec son avatar');
+await l.evaluate(()=>{const m=JSON.parse(localStorage['qt-me']);m.mv=0;localStorage['qt-me']=JSON.stringify(m)});await l.reload();await l.waitForFunction(()=>JSON.parse(localStorage['qt-me']).mv>0);ok(1,'avatar redessiné tout seul après une mise à jour');await l.waitForSelector('text=2 joueurs');
+await l.click('[data-a=menu]');await l.click('[data-a=bye]');await l.reload();await l.waitForSelector('text=Re-bonjour');ok(1,'quitter ne fait pas revenir de force');
+await h2.addInitScript(()=>window.claude={});await h2.goto(U);ok(await h2.locator('text=Chacun joue sur son téléphone').count()&&!(await h2.locator('[data-a=create],[data-a=local]').count()),'aperçu Claude : renvoi vers le site')
 }
 ok(!missing.filter(x=>x!=='/favicon.ico').length,'fichiers présents '+missing);ok(!errs.length,'erreurs JS '+errs);await b.close();process.exit()})().catch(e=>{console.log('CRASH',e.message,errs);process.exit(1)});

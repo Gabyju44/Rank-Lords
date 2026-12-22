@@ -5,7 +5,7 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 
 ## Principes
 - Rien à installer et pas de compte pour rejoindre une partie.
-- 3 à 12 joueurs, chacun son écran selon son rôle, ou un seul téléphone pour tous.
+- 3 à 12 joueurs, chacun sur son propre téléphone, tous reliés, avec un écran selon son rôle.
 - Nom, thèmes et dessins originaux.
 - Facile à modifier : pas de compilation, thèmes dans leur propre fichier.
 
@@ -14,6 +14,9 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Le téléphone de l'hôte fait tourner la partie** : aucun serveur à payer. En contrepartie, sa page doit rester ouverte.
 - **Serveurs MQTT publics, messages chiffrés avec le code de la partie** : gratuits, mais sans garantie de disponibilité.
 - **Avatar 3D fabriqué sur le téléphone**, gratuit et sans aucune question au joueur : la photo d'origine n'est jamais envoyée. Option IA payante écartée.
+- **Pas de mode un seul téléphone** : retiré à la demande.
+- **Téléphone reconnu sans compte** : identifiant secret gardé dans le navigateur. Pas l'adresse IP, partagée par tout le wifi et changeante.
+- **Traits féminins ou masculins** devinés sur la photo par un modèle local, avec un bouton facultatif pour corriger.
 - **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
 - **iakaframe allégé** : commandes adaptées au projet, sans serveur Forgejo et sans le réglage qui supprime les demandes d'autorisation.

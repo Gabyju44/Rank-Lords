@@ -115,7 +115,7 @@ const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label
 <g fill="#2b0615" font-family="Lilita One,sans-serif" font-size="54" text-anchor="middle"><text x="190" y="220">1</text><text x="80" y="248" font-size="42">2</text><text x="303" y="255" font-size="36">3</text></g></svg></div>`;
 
 /* ---------- Règles du jeu (tournent sur le téléphone de l'hôte) ---------- */
-const newGame=(code,local)=>({code,local,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:["tranquille","soiree","absurde"],turns:1},custom:[],used:[],queue:[],round:0});
+const newGame=code=>({code,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:["tranquille","soiree","absurde"],turns:1},custom:[],used:[],queue:[],round:0});
 const P=(g,id)=>g.players.find(p=>p.id===id);
 const king=g=>P(g,g.queue[g.round]);
 const pool=g=>[...g.set.packs.flatMap(k=>PACKS[k].t),...g.custom];
@@ -129,9 +129,9 @@ function addPlayer(g,name,sec,face){
  if(!["lobby","end"].includes(g.phase))g.queue.push(p.id);return p}
 function startRound(g){Object.assign(g,{phase:"choose",cast:g.players.map(p=>p.id),themes:cards(g,3),theme:null,order:[],options:[],votes:{},gains:{}})}
 function start(g){g.players.forEach(p=>p.score=0);g.team={ok:0,tot:0};const q=mix(g.players.map(p=>p.id));g.queue=Array.from({length:g.set.turns},()=>q).flat();g.round=0;startRound(g)}
-const voters=g=>g.local?[0]:g.cast.filter(id=>id!==g.queue[g.round]);
+const voters=g=>g.cast.filter(id=>id!==g.queue[g.round]);
 function reveal(g){const ok=g.options.indexOf(g.theme),k=king(g);g.gains={};
- for(const id of voters(g)){g.team.tot++;if(g.votes[id]===ok){g.team.ok++;if(!g.local){g.gains[id]=2;P(g,id).score+=2;g.gains[k.id]=(g.gains[k.id]||0)+1;k.score++}}}
+ for(const id of voters(g)){g.team.tot++;if(g.votes[id]===ok){g.team.ok++;g.gains[id]=2;P(g,id).score+=2;g.gains[k.id]=(g.gains[k.id]||0)+1;k.score++}}
  g.phase="reveal"}
 function next(g){if(g.round+1>=g.queue.length)g.phase="end";else{g.round++;startRound(g)}}
 /* pid : joueur qui agit ; boss : c'est l'hôte. Renvoie true si l'état change. */
@@ -209,19 +209,19 @@ function tx(t,s,keep=false){const n=net,k=key;if(!n)return;txq=txq.then(async()=
 const reader=fn=>{let q=Promise.resolve();const k=key,n=()=>net;return(t,d)=>{const me=n();q=q.then(async()=>{let s="";if(d.length)s=t.endsWith("/host")?dec.decode(d):dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:d.slice(0,12),additionalData:enc.encode(t)},k,d.slice(12)));if(net&&net===me)fn(t,s)}).catch(()=>{})}};
 
 /* ---------- Session ---------- */
-const inClaude=!!window.claude||window.parent!==window||/claude/.test(location.hostname); // aperçu Claude : pas de réseau, un seul téléphone
-let who=null; // "host" | "guest" | "local"
+const inClaude=!!window.claude||window.parent!==window||/claude/.test(location.hostname); // aperçu Claude : pas de réseau, on renvoie vers le site
+let who=null; // "host" | "guest"
 let G=null,S=null,Me=null,net=null,ME=load("qt-me")||{},pend=null,hostUp=true,err="",screen="home",tries=0,joinT=0;
-let nudge=()=>{},draft={name:ME.name||"",code:""},order=[],oround="",kicking=false,locals=(load("qt-names")||[]).map(p=>typeof p==="string"?{n:p}:p),shown="",timer;
-if(!ME.v3){ME.v3=1;ME.pic=ME.ph="";locals.forEach(p=>delete p.pic)} // anciens avatars découpés
+let nudge=()=>{},draft={name:ME.name||"",code:""},order=[],oround="",kicking=false,renom=false,timer;
+if(!ME.v3){ME.v3=1;ME.pic=ME.ph=""} // anciens avatars découpés
 if(!ME.sec){ME.sec=rid(16);save("qt-me",ME)}
 const base=()=>"quitrone/v2/"+room;
 let run=0; // annule une connexion abandonnée
 const bar=t=>{$("#net").textContent=t};
 function status(){bar(!net?"":!net.up?"Connexion perdue, on se reconnecte…":who==="guest"&&!hostUp?"L'hôte est déconnecté : il doit rouvrir la page sur son téléphone.":"")}
 
-function commit(){G.v++;G.at=Date.now();save(G.local?"qt-local":"qt-host",G);sync()}
-function sync(){for(const p of G.players)if(p.ph&&p.pic)PIC[p.ph]=p.pic;S=pub(G);if(who==="host"){Me=priv(G,G.players.find(p=>p.sec===ME.sec));push()}else{const k=king(G);Me=k&&["choose","rank"].includes(G.phase)?priv(G,k):{id:0}}render()}
+function commit(){G.v++;G.at=Date.now();save("qt-host",G);sync()}
+function sync(){for(const p of G.players)if(p.ph&&p.pic)PIC[p.ph]=p.pic;S=pub(G);Me=priv(G,G.players.find(p=>p.sec===ME.sec));push();render()}
 function push(){if(!net?.up)return;tx(base()+"/state",JSON.stringify(S),true);for(const p of G.players)if(p.sec!==ME.sec)tx(base()+"/p/"+p.sec,JSON.stringify(priv(G,p)),true)}
 
 const secure=()=>{if(crypto.subtle)return true;who=null;screen="home";err="Le jeu en ligne a besoin d'une adresse en https://.";render();return false};
@@ -256,11 +256,10 @@ async function join(code){code=clean(code,8).toUpperCase().replace(/[^A-Z0-9]/g,
  clearInterval(timer);timer=setInterval(()=>{if(!(S&&Me)){if(Date.now()-joinT>14e3)return quit("Aucune partie trouvée avec le code "+code+".");hello()}else{sendPic();if(pend){if(pend.done())pend=null;else tx(b+"/in",pend.m)}}},2500);
  awake();render()}
 
-function quit(msg=""){clearInterval(timer);clearTimeout(timer);const n=net;net=null;run++;asking=false;if(n)txq.then(()=>setTimeout(()=>n.end(),60));who=null;G=S=Me=pend=null;delete ME.code;save("qt-me",ME);screen="home";err=msg;kicking=false;hostUp=true;bar("");render()}
+function quit(msg=""){clearInterval(timer);clearTimeout(timer);const n=net;net=null;run++;asking=false;if(n)txq.then(()=>setTimeout(()=>n.end(),60));who=null;G=S=Me=pend=null;if(ME.code)draft.code=ME.code;delete ME.code;save("qt-me",ME);if(location.hash)history.replaceState(null,"",location.pathname+location.search);renom=false;screen="home";err=msg;kicking=false;hostUp=true;bar("");render()}
 
 /* Toutes les actions passent ici */
 function go(m,done){
- if(who==="local"){const id=m.t==="vote"?0:king(G)?.id;if(act(G,id,m,true))commit();return}
  if(who==="host"){if(act(G,Me.id,m,true))commit();return}
  const x=JSON.stringify({...m,sec:ME.sec});if(done)pend={m:x,done};tx(base()+"/in",x);render()}
 
@@ -268,42 +267,37 @@ function go(m,done){
 const pers=(id)=>S.players.find(p=>p.id===id)||{name:"Parti",av:11,score:0,id};
 const btn=(a,l,c="",x="",d="")=>`<button data-a="${a}" data-x="${esc(x)}" class="${c}" ${d}>${l}</button>`;
 const fld=(id,ph,max,extra="")=>`<input id="${id}" value="${esc(draft[id]||"")}" placeholder="${ph}" maxlength="${max}" autocomplete="off" ${extra}>`;
-const top=l=>`<div class="top"><span class="role">${l}</span><div>${who==="local"||S?.phase==="lobby"?"":btn("invite","Inviter")}${btn("menu","Quitter")}</div></div>`;
+const top=l=>`<div class="top"><span class="role">${l}</span><div>${S?.phase==="lobby"?"":btn("invite","Inviter")}${btn("menu","Quitter")}</div></div>`;
 const RULES=`<div class="card"><h3>Comment on joue</h3><ol class="how"><li>À chaque manche, quelqu'un devient roi et choisit un thème en secret.</li><li>Il classe tous les autres, du plus au moins concerné. Chacun voit son numéro s'afficher en grand.</li><li>La table voit le classement, débat, puis chacun vote pour le thème qu'il croit être le bon.</li><li>Bonne réponse : 2 points. Le roi gagne 1 point par joueur qui a trouvé.</li></ol></div>`;
 
 function podium(o,crown){const c=(i,k)=>o[i]===undefined?"<div></div>":`<div class="p${k}">${av(pers(o[i]),!!crown&&!i)}<span>${esc(pers(o[i]).name)}</span><i>${k}</i></div>`;
  return `<div class="pod">${c(1,2)}${c(0,1)}${c(2,3)}</div>${o.length>3?`<ol class="slots">${o.slice(3).map((id,i)=>`<li><b>${i+4}</b>${av(pers(id))}<span>${esc(pers(id).name)}</span></li>`).join("")}</ol>`:""}`}
 
 const V={
-home(){const r=who?null:load("qt-host"),l=load("qt-local"),fresh=g=>g&&(g.local||g.code.length===6)&&Date.now()-g.at<432e5;
+home(){const r=who?null:load("qt-host"),connu=ME.name&&ME.pic&&!renom,fresh=g=>g&&g.code?.length===6&&Date.now()-g.at<432e5;
  const h=location.hash.slice(1);if(h&&!draft.code&&/^[A-Za-z0-9]{6}$/.test(h))draft.code=h.toUpperCase();
  const inv=!!draft.code&&draft.code===h.toUpperCase();
  const J=`<div class="col"><label>Code de la partie${fld("code","Ex. AK7PMX",6,'autocapitalize="characters"')}</label>${btn("join","Rejoindre",inv?"go":"")}</div>`;
  return `${SCENE}<div class="col"><h1>Qui trône ?</h1><p>Le roi vous classe selon un thème secret. À vous de deviner lequel.</p></div>
  ${err?`<p role="alert"><b>${esc(err)}</b></p>`:""}
- ${inClaude?`<div class="col">${fresh(l)?btn("rlocal","Reprendre la partie","go"):""}${btn("local","Jouer sur ce téléphone",fresh(l)?"":"go")}</div>`:
- `<div class="col">${fresh(r)?btn("rhost","Reprendre la partie "+esc(r.code)):""}${fresh(l)?btn("rlocal","Reprendre sur ce téléphone"):""}
- <label>Ton prénom${fld("name","Ton prénom",16)}</label>${faceBox()}${inv?J+btn("create","Créer une autre partie"):btn("create","Créer une partie","go")+J}
- ${btn("local","Un seul téléphone pour tous","txt")}</div>`}${RULES}`},
+ ${inClaude?`<div class="card"><h3>Chacun joue sur son téléphone</h3><p>Ouvre cette adresse sur chaque téléphone :</p><p><b>gabyju44.github.io/Rank-Lords</b></p></div>`:
+ `<div class="col">${fresh(r)?btn("rhost","Reprendre la partie "+esc(r.code)):""}
+ ${connu?`<h2>Re-bonjour ${esc(ME.name)} !</h2>`:`<label>Ton prénom${fld("name","Ton prénom",16)}</label>`}${faceBox()}${inv?J+btn("create","Créer une autre partie"):btn("create","Créer une partie","go")+J}
+ ${connu?btn("renom","Changer de prénom","txt"):""}</div>`}${RULES}`},
 wait(){return `${SCENE}<div class="col mid"><h2>Connexion…</h2><p>${who==="guest"?"On cherche la partie "+esc(ME.code)+".":"On prépare ta partie."}</p>${btn("menu","Annuler","txt")}</div>`},
-setup(){return `<div class="top"><span>Un seul téléphone</span>${btn("back","Retour")}</div><h2>Qui joue ?</h2><p>Le téléphone passe de roi en roi, et la table devine ensemble.</p>
- <form id="fname" class="row"><input id="lname" aria-label="Prénom" value="${esc(draft.lname||"")}" placeholder="Prénom" maxlength="16" autocomplete="off" style="flex:3"><button>Ajouter</button></form>
- <ol class="slots">${locals.map((p,i)=>`<li>${av({av:i,pic:p.pic})}<span>${esc(p.n)}</span>${btn("cam",p.pic?"Refaire":"Photo","chip mini",i,`aria-label="Photo de ${esc(p.n)}"`)}${btn("unname","Retirer","chip mini",i,`aria-label="Retirer ${esc(p.n)}"`)}</li>`).join("")}</ol>
- ${btn("lstart",locals.length<3?"Il faut au moins 3 joueurs":"C'est bon","go push","",locals.length<3?"disabled":"")}`},
 lobby(){const boss=who!=="guest";
  const n=S.players.length,few=n<3,no=!S.set.packs.length&&S.nc<5;
  return `${top(pl(n,"joueur"))}
- ${who==="local"?"<h2>Réglages</h2>":invCard()}
+ ${invCard()}
  <div class="people">${S.players.map(p=>kicking&&p.id!==Me.id?`<button class="who" data-a="kick" data-x="${p.id}">${av(p)}Retirer ${esc(p.name)}</button>`:`<div class="who">${av(p)}${esc(p.name)}${p.id===Me.id?" (toi)":""}</div>`).join("")}</div>
- ${who==="local"?"":faceBox()}
+ ${faceBox()}
  ${who==="host"&&n>1?btn("tkick",kicking?"Terminé":"Retirer un joueur","txt"):""}
  ${boss?`<div class="col"><h3>Thèmes</h3><div class="row">${Object.entries(PACKS).map(([k,p])=>btn("pack",p.n,"chip"+(S.set.packs.includes(k)?" sel":""),k,`aria-pressed="${S.set.packs.includes(k)}"`)).join("")}</div></div>
- ${who==="local"?"":`<div class="col"><h3>Points</h3><div class="row">${[["duel","Chacun pour soi"],["coop","Tous ensemble"]].map(([k,l])=>btn("mode",l,"chip"+(S.set.mode===k?" sel":""),k,`aria-pressed="${S.set.mode===k}"`)).join("")}</div></div>`}
+ <div class="col"><h3>Points</h3><div class="row">${[["duel","Chacun pour soi"],["coop","Tous ensemble"]].map(([k,l])=>btn("mode",l,"chip"+(S.set.mode===k?" sel":""),k,`aria-pressed="${S.set.mode===k}"`)).join("")}</div></div>
  <div class="col"><h3>Chacun est roi</h3><div class="row">${[1,2,3].map(k=>btn("turns",k+" fois","chip"+(S.set.turns===k?" sel":""),k,`aria-pressed="${S.set.turns===k}"`)).join("")}</div></div>`:""}
  <div class="col"><h3>Vos propres thèmes</h3><form id="ftheme" class="row"><input id="theme" aria-label="Ton thème" value="${esc(draft.theme||"")}" placeholder="Qui…" maxlength="90" autocomplete="off" style="flex:3"><button>Ajouter</button></form><p class="hint">${S.nc?pl(S.nc,"thème")+" maison dans la pioche.":"Une blague entre vous ? Elle peut tomber pendant la partie."}</p></div>
  ${boss?btn("start",few?"Il faut au moins 3 joueurs":no?"Choisis au moins un paquet":"Lancer la partie","go","",few||no?"disabled":""):'<p class="mid"><b>L\'hôte lance la partie quand tout le monde est là.</b></p>'}`},
 choose(){const k=pers(S.king),mine=Me.id===S.king;
- if(who==="local"&&shown!=="k"+S.round)return `${head()}<div class="col mid push">${av2(k)}<h2>Passe le téléphone à ${esc(k.name)}</h2><p>Les autres, on ne regarde pas.</p></div>${btn("show","Je suis "+esc(k.name),"go push")}`;
  if(!mine||!Me.themes)return waitK(k,"choisit un thème en secret.");
  return `${head()}<h2>À toi de régner, ${esc(k.name)}</h2><p>Choisis un thème et garde-le pour toi.</p><div class="col">${Me.themes.map(t=>btn("pick",esc(t),"opt",t)).join("")}</div>${btn("reroll","Piocher trois autres thèmes","txt")}`},
 rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.cast.includes(Me.id))return waitK(k,"est en train de vous classer.");const n=myNum();
@@ -314,29 +308,29 @@ rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.
  ${left.length?`<div class="people">${left.map(i=>`<button class="who" data-a="put" data-x="${i}">${av(pers(i))}${esc(pers(i).name)}</button>`).join("")}</div>`:""}
  <ol class="slots">${c.map((_,i)=>{const p=order[i];return p?`<li style="padding:0"><button data-a="unput" data-x="${p}" aria-label="Retirer ${esc(pers(p).name)}"><b>${i+1}</b>${av(pers(p))}<span>${esc(pers(p).name)}</span></button></li>`:`<li class="void"><b>${i+1}</b><span>${i?i===c.length-1?"Le moins":"":"Le plus"}</span></li>`}).join("")}</ol>
  ${btn("rank",left.length?"Encore "+left.length+" à placer":"Montrer le classement","go","",left.length||pend?"disabled":"")}`},
-vote(){const k=pers(S.king),mine=Me.id===S.king&&who!=="local",done=S.voted.includes(Me.id)||!!pend,inn=who==="local"||S.cast.includes(Me.id),need=S.cast.length-1;
- return `${head()}${who!=="local"&&!mine&&myNum()?`<div class="num on"><p>Tu es numéro</p><b>${myNum()}</b></div>`:""}${roiBox(k,"Le classement de "+esc(k.name))}${podium(S.order)}
- ${who==="local"?"<p><b>Posez le téléphone au milieu, débattez, puis choisissez une seule réponse.</b></p>":mine?"<p><b>Garde ton air innocent. Pas un mot, pas un sourire.</b></p>"+`<ol class="slots">${S.order.map(i=>`<li>${av(pers(i))}<span>${esc(pers(i).name)}</span>${S.voted.includes(i)?"A voté":"Réfléchit"}</li>`).join("")}</ol>`:!inn?"<p><b>Tu joues dès la prochaine manche.</b></p>":done?"<p><b>C'est voté.</b></p>":"<p><b>Quel était le thème ? Un seul vote.</b></p>"}
+vote(){const k=pers(S.king),mine=Me.id===S.king,done=S.voted.includes(Me.id)||!!pend,inn=S.cast.includes(Me.id),need=S.cast.length-1;
+ return `${head()}${!mine&&myNum()?`<div class="num on"><p>Tu es numéro</p><b>${myNum()}</b></div>`:""}${roiBox(k,"Le classement de "+esc(k.name))}${podium(S.order)}
+ ${mine?"<p><b>Garde ton air innocent. Pas un mot, pas un sourire.</b></p>"+`<ol class="slots">${S.order.map(i=>`<li>${av(pers(i))}<span>${esc(pers(i).name)}</span>${S.voted.includes(i)?"A voté":"Réfléchit"}</li>`).join("")}</ol>`:!inn?"<p><b>Tu joues dès la prochaine manche.</b></p>":done?"<p><b>C'est voté.</b></p>":"<p><b>Quel était le thème ? Un seul vote.</b></p>"}
  ${mine||!inn||done?"":`<div class="col">${S.options.map((t,i)=>btn("vote",esc(t),"opt",i)).join("")}</div>`}
- ${who==="local"?"":`<p>${S.voted.length} sur ${need} ont voté</p>`}${who==="host"?btn("force","Révéler sans attendre","txt"):""}`},
-reveal(){const k=pers(S.king),ok=S.options.indexOf(S.theme),hit=Object.values(S.votes).filter(x=>x===ok).length,n=who==="local"?1:S.cast.length-1,mine=Me.id===S.king&&who!=="local",my=S.votes[Me.id];
- const t=who==="local"?hit?"Trouvé !":"Raté !":mine?hit?`${hit} sur ${n} ont trouvé`:"Personne n'a trouvé":my===undefined?"Le thème était":my===ok?"Bien vu !":"Raté !";
+ <p>${S.voted.length} sur ${need} ont voté</p>${who==="host"?btn("force","Révéler sans attendre","txt"):""}`},
+reveal(){const k=pers(S.king),ok=S.options.indexOf(S.theme),hit=Object.values(S.votes).filter(x=>x===ok).length,n=S.cast.length-1,mine=Me.id===S.king,my=S.votes[Me.id];
+ const t=mine?hit?`${hit} sur ${n} ont trouvé`:"Personne n'a trouvé":my===undefined?"Le thème était":my===ok?"Bien vu !":"Raté !";
  const last=S.round+1>=S.total;
  return `${head()}<h2>${t}</h2>${roiBox(k,"Le thème de "+esc(k.name))}<div class="card"><h3 style="font-size:28px">${esc(S.theme)}</h3></div>${podium(S.order)}
- ${who==="local"?hit?"":`<p>Vous aviez dit : ${esc(S.options[S.votes[0]])}</p>`:`<div class="col">${S.options.map((o,i)=>{const v=Object.keys(S.votes).filter(x=>S.votes[x]===i).map(x=>esc(pers(+x).name));return v.length||i===ok?`<div class="opt ${i===ok?"ok":"no"}" style="border-radius:16px;padding:12px 18px">${esc(o)}<small>${v.join(", ")||"Aucun vote"}</small></div>`:""}).join("")}</div>`}
- ${who!=="local"&&S.set.mode==="duel"?scores():`<p><b>Score de la table : ${S.team.ok} sur ${S.team.tot}</b></p>`}
+ <div class="col">${S.options.map((o,i)=>{const v=Object.keys(S.votes).filter(x=>S.votes[x]===i).map(x=>esc(pers(+x).name));return v.length||i===ok?`<div class="opt ${i===ok?"ok":"no"}" style="border-radius:16px;padding:12px 18px">${esc(o)}<small>${v.join(", ")||"Aucun vote"}</small></div>`:""}).join("")}</div>
+ ${S.set.mode==="duel"?scores():`<p><b>Score de la table : ${S.team.ok} sur ${S.team.tot}</b></p>`}
  ${who==="guest"?"<p>L'hôte passe à la suite.</p>":btn("next",last?"Voir le résultat":"Manche suivante","go")}`},
-end(){const duel=who!=="local"&&S.set.mode==="duel",s=[...S.players].sort((a,b)=>b.score-a.score),r=S.team.tot?S.team.ok/S.team.tot:0,b=s.filter(p=>p.score===s[0]?.score);
+end(){const duel=S.set.mode==="duel",s=[...S.players].sort((a,b)=>b.score-a.score),r=S.team.tot?S.team.ok/S.team.tot:0,b=s.filter(p=>p.score===s[0]?.score);
  return `${top("Partie terminée")}${duel?`<h2>${b.length>1?"Égalité : "+b.map(p=>esc(p.name)).join(" et "):esc(s[0]?.name)+" monte sur le trône"}</h2>${podium(s.map(p=>p.id),b.length<2)}${scores()}`
  :`<div class="mid col">${av2(S.players[0]||{av:0})}<h2>${S.team.ok} sur ${S.team.tot}</h2><p>${r>=.8?"Vous vous connaissez beaucoup trop bien.":r>=.5?"Belle bande de potes, avec quelques zones d'ombre.":r>=.25?"Il va falloir se parler un peu plus.":"Vous êtes sûrs de vous être déjà rencontrés ?"}</p></div>`}
  ${who==="guest"?"<p>L'hôte peut relancer une partie.</p>":btn("lobby","Rejouer","go push")}`}};
-const faceBox=()=>`<div class="face">${av({av:who&&Me?pers(Me.id).av:ME.av??6,pic:ME.pic})}<div class="col">${btn("cam",ME.pic?"Refaire mon avatar":"Créer mon avatar en photo","","me")}${btn("upload","Choisir une image","txt","me")}${ME.pic?btn("nopic","Enlever mon avatar","txt"):""}</div></div>`;
+const faceBox=()=>`<div class="face">${av({av:who&&Me?pers(Me.id).av:ME.av??6,pic:ME.pic})}<div class="col">${btn("cam",ME.pic?"Refaire mon avatar":"Créer mon avatar en photo")}${ME.pic?(ME.m?btn("allure",ME.m.genre>0?"Traits plus masculins":"Traits plus féminins","txt"):"")+btn("nopic","Enlever mon avatar","txt"):btn("upload","Choisir une image","txt")}</div></div>`;
 const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
 const av2=n=>`<div style="width:min(190px,50vw)">${av(n)}</div>`;
 const head=()=>top(`${amK()?`<svg viewBox="18 -6 64 34" aria-label="Tu es roi">${CROWN}</svg>`:""}Manche ${S.round+1} sur ${S.total}`);
-const amK=()=>S&&["choose","rank","vote","reveal"].includes(S.phase)&&Me?.id===S.king&&!(S.phase==="choose"&&who==="local"&&shown!=="k"+S.round);
+const amK=()=>S&&["choose","rank","vote","reveal"].includes(S.phase)&&Me?.id===S.king;
 const myNum=()=>(S.order||[]).indexOf(Me.id)+1;
-const qrOf=()=>{const url=location.href.split("#")[0]+"#"+S.code;if(who!=="local"&&/^http/.test(location.protocol))try{const q=qrcode(0,"M");q.addData(url);q.make();return `<div class="qr" role="img" aria-label="QR code pour rejoindre">${q.createSvgTag({cellSize:4,margin:12,scalable:true})}</div>`}catch{}return ""};
+const qrOf=()=>{const url=location.href.split("#")[0]+"#"+S.code;if(/^http/.test(location.protocol))try{const q=qrcode(0,"M");q.addData(url);q.make();return `<div class="qr" role="img" aria-label="QR code pour rejoindre">${q.createSvgTag({cellSize:4,margin:12,scalable:true})}</div>`}catch{}return ""};
 const invCard=()=>{const q=qrOf();return `<div class="card mid"><p>Scannez pour rejoindre, ou entrez le code</p>${q}<div class="code">${esc(S.code)}</div>${q?btn("copy","Copier le lien","chip"):""}</div>`};
 const waitK=(k,t)=>`${head()}<div class="col mid" style="margin:auto 0">${av2(k)}<h2>${esc(k.name)} ${t}</h2>${S.cast.includes(Me.id)?"":"<p>Tu joues dès la prochaine manche.</p>"}</div>${who==="host"?btn("skip","Passer son tour","txt"):""}`;
 function scores(){return `<ol class="slots">${[...S.players].sort((a,b)=>b.score-a.score).map(p=>{const g=S.phase==="reveal"&&S.gains[p.id];return `<li class="${p.id===Me.id?"me":""}">${av(p)}<span>${esc(p.name)}</span>${g?`<span style="flex:none">+${esc(g)}</span>`:""}<b style="width:auto">${esc(p.score)}</b></li>`}).join("")}</ol>`}
@@ -346,7 +340,7 @@ function render(){
  const v=S&&Me&&(who!=="host"||net?.up||screen==="game")?S.phase:screen;if(S&&Me&&v===S.phase)screen="game";
  if(asking)return;
  const f=document.activeElement,id=f?.tagName==="INPUT"?f.id:"",sel=id&&f.selectionStart;
- const key=v+(S?.round??"")+shown,html=V[v]?V[v]():V.wait();
+ const key=v+(S?.round??""),html=V[v]?V[v]():V.wait();
  document.body.className=amK()?"king":"";
  if(html===render.last)return;
  app.innerHTML=render.last=html;if(key===lastKey)app.querySelectorAll(".pod>div").forEach(e=>e.style.animation="none");
@@ -355,58 +349,62 @@ function render(){
 let asking=false;
 const overlay=h=>{asking=true;document.body.className="";app.innerHTML=render.last=h;scrollTo(0,0)};
 /* ---------- Photo vers avatar 3D : tout se passe sur le téléphone, sans réglage ---------- */
-let camFor="me",essai=0;
-const atelier=()=>Promise.all([import("./avatar/analyse.js"),import("./avatar/buste.js")]).then(([a,b])=>a.charge().then(()=>({analyse:a.analyse,rendu:b.rendu})));
-const camCol=()=>COL[(camFor==="me"?(who&&Me?pers(Me.id).av:ME.av??6):+camFor)%12];
+let essai=0;
+const atelier=()=>Promise.all([import("./avatar/analyse.js"),import("./avatar/buste.js")]).then(([a,b])=>a.charge().then(()=>({analyse:a.analyse,buste:b})));
+const camCol=()=>COL[(who&&Me?pers(Me.id).av:ME.av??6)%12];
+/* On garde les mesures du visage, jamais la photo : l'avatar peut ainsi être redessiné sans rien redemander */
+const sculpte=(b,m)=>{const x=b.rendu(m,{fond:camCol()});if(!okPic(x))throw Error("rendu");ME.m=JSON.parse(JSON.stringify(m,(k,v)=>typeof v==="number"?Math.round(v*1e3)/1e3:v));ME.mv=b.VERSION;setPic(x)};
+const redessine=()=>import("./avatar/buste.js").then(b=>{if(ME.m&&ME.pic)sculpte(b,ME.m)}).catch(e=>console.warn("avatar",e));
 const rate=(t,p)=>overlay(`<div class="col" style="margin:auto 0"><h2>${t}</h2><p>${p}</p>${btn("recam","Reprendre une photo","go")}${btn("stay","Retour")}</div>`);
 const image=f=>new Promise((ok,non)=>{const u=URL.createObjectURL(f),i=new Image;i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};i.onerror=()=>{URL.revokeObjectURL(u);non(Error("image"))};i.src=u});
-async function fabrique(f){const n=++essai,pour=camFor;
+async function fabrique(f){const n=++essai;
  overlay(`<div class="col mid" style="margin:auto 0"><div class="roue"></div><h2>On sculpte ton avatar…</h2><p>La première fois prend un peu plus de temps.</p>${btn("stay","Annuler","txt")}</div>`);
  try{const[c,t]=await Promise.all([image(f),atelier()]);await new Promise(r=>setTimeout(r,30));if(n!==essai)return;const m=await t.analyse(c);if(n!==essai)return;
   if(!m)return rate("On ne voit pas ton visage","Mets-toi bien en face, avec un peu de lumière.");
-  const x=t.rendu(m,{fond:camCol()});if(!okPic(x))throw Error("rendu");asking=false;if(pour==="me")setPic(x);else if(locals[pour]){locals[pour].pic=x;save("qt-names",locals)}A.stay()}
+  asking=false;sculpte(t.buste,m);navigator.storage?.persist?.().catch(()=>{});A.stay()}
  catch(e){console.warn("avatar",e);if(n===essai)rate("L'avatar n'a pas pu se créer","Vérifie ta connexion et réessaie. Tu peux aussi jouer avec ton personnage actuel.")}}
 for(const f of[$("#fcam"),$("#ffile")])f.addEventListener("change",()=>{const x=f.files[0];f.value="";if(x)fabrique(x)});
 function setPic(x){ME.pic=x;ME.ph=x?rid(6):"";save("qt-me",ME);if(who==="host"){const p=P(G,Me.id),old=p.ph;if(act(G,Me.id,{t:"photo",x,ph:ME.ph},true)){if(old)tx(base()+"/a/"+old,"",true);pushPic(p);commit()}}else if(who==="guest")nudge()}
 function ask(){if(screen==="wait"&&!S)return quit();
- overlay(`<div class="col" style="margin:auto 0"><h2>Quitter la partie ?</h2><p>${who==="host"?"Tu es l'hôte : la partie s'arrête pour tout le monde.":who==="local"?"La partie sera effacée.":"Tu pourras revenir avec le code."}</p>${btn("stay","Rester","go")}${btn("bye","Quitter")}</div>`)}
+ overlay(`<div class="col" style="margin:auto 0"><h2>Quitter la partie ?</h2><p>${who==="host"?"Tu es l'hôte : la partie s'arrête pour tout le monde.":"Tu pourras revenir avec le code."}</p>${btn("stay","Rester","go")}${btn("bye","Quitter")}</div>`)}
 
 const A={
  create(){ME.name=clean(draft.name,16);if(!ME.name){err="Écris d'abord ton prénom.";render();$("#name")?.focus();return}save("qt-me",ME);tries=0;host()},
  join(){ME.name=clean(draft.name,16);if(!ME.name){err="Écris d'abord ton prénom.";render();$("#name")?.focus();return}join(draft.code||"")},
  rhost(){const g=load("qt-host");if(g)host(g)},
- rlocal(){G=load("qt-local");if(G){who="local";shown="";awake();sync()}},
- local(){screen="setup";err="";render()},back(){screen="home";render()},
- unname(x){locals.splice(+x,1);save("qt-names",locals);render()},
- lstart(){who="local";G=newGame("",true);G.set.mode="coop";locals.forEach((p,i)=>Object.assign(addPlayer(G,p.n,"",i),p.pic?{pic:p.pic,ph:rid(6)}:{}));shown="";awake();commit()},
- cam(x){camFor=x;atelier().catch(()=>{});$("#fcam").click()},upload(x){camFor=x;atelier().catch(()=>{});$("#ffile").click()},recam(){$("#fcam").click()},
- nopic(){setPic("");A.stay()},
+ cam(){atelier().catch(()=>{});$("#fcam").click()},upload(){atelier().catch(()=>{});$("#ffile").click()},recam(){$("#fcam").click()},
+ allure(){ME.m.genre=ME.m.genre>0?-1:1;redessine().then(()=>A.stay())},renom(){renom=true;render();$("#name")?.focus()},
+ nopic(){delete ME.m;setPic("");A.stay()},
  invite(){overlay(`<div class="top"><span>Inviter</span>${btn("stay","Retour")}</div><h2>Il reste de la place</h2>${invCard()}<p>On peut arriver en pleine partie : on joue dès la manche suivante.</p>`)},
  menu(){ask()},stay(){asking=false;essai++;render.last="";render()},
  bye(){asking=false;if(who==="host"){const b=base();for(const p of G.players){tx(b+"/p/"+p.sec,"",true);if(p.ph)tx(b+"/a/"+p.ph,"",true)}tx(b+"/state","",true);tx(b+"/host","",true);save("qt-host",null)}
-  else if(who==="local")save("qt-local",null);else if(net)tx(base()+"/in",JSON.stringify({t:"leave",sec:ME.sec}));quit()},
+  else if(net)tx(base()+"/in",JSON.stringify({t:"leave",sec:ME.sec}));quit()},
  copy(x,e){const u=location.href.split("#")[0]+"#"+S.code;navigator.clipboard?.writeText(u).then(()=>e.textContent="Lien copié",()=>e.textContent="Copie impossible")},
  pack(k){const s=G.set;s.packs=s.packs.includes(k)?s.packs.filter(p=>p!==k):[...s.packs,k];commit()},
  mode(k){G.set.mode=k;commit()},turns(k){G.set.turns=+k;commit()},
  tkick(){kicking=!kicking;render()},kick(x){go({t:"kick",x:+x})},
- start(){kicking=false;shown="";go({t:"start"})},show(){shown="k"+S.round;render()},
+ start(){kicking=false;go({t:"start"})},
  reroll(){go({t:"reroll"})},
  pick(x){go({t:"pick",x},()=>S?.phase!=="choose")},
  put(x){order.push(+x);go({t:"draft",x:[...order]});render()},unput(x){order=order.filter(i=>i!==+x);go({t:"draft",x:[...order]});render()},
  rank(){const r=S.round;go({t:"rank",x:order},()=>S?.phase!=="rank"||S.round!==r)},
  vote(x){const r=S.round;go({t:"vote",x:+x,r},()=>S?.phase!=="vote"||S.round!==r||S.voted.includes(Me.id))},
- force(){go({t:"force"})},skip(){go({t:"skip"})},next(){shown="";go({t:"next"})},lobby(){go({t:"lobby"})}};
+ force(){go({t:"force"})},skip(){go({t:"skip"})},next(){go({t:"next"})},lobby(){go({t:"lobby"})}};
 app.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)A[b.dataset.a](b.dataset.x,b)});
 app.addEventListener("input",e=>{draft[e.target.id]=e.target.value});
 app.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code")A.join();else if(e.key==="Enter"&&e.target.id==="name"&&!draft.code)A.create()});
 app.addEventListener("submit",e=>{e.preventDefault();const i=e.target.querySelector("input"),x=clean(i.value,90);if(!x)return;
- if(e.target.id==="fname"){if(locals.length<12&&!locals.some(p=>p.n.toLowerCase()===x.toLowerCase())){locals.push({n:x});save("qt-names",locals)}}else go({t:"theme",x});
+ go({t:"theme",x});
  draft[i.id]=i.value="";render();document.getElementById(i.id)?.focus()});
 addEventListener("hashchange",()=>{if(!who){draft.code="";render()}});
 /* Rechargement en pleine partie : on revient tout seul */
-const back=load("qt-host");
-if(ME.code?.length===6&&!inClaude&&ME.name&&(!location.hash||location.hash.slice(1).toUpperCase()===ME.code))join(ME.code);
-else if(back?.code?.length===6&&!inClaude&&Date.now()-back.at<36e5&&!location.hash)host(back);
+save("qt-local",null);save("qt-names",null); // ancien mode « un seul téléphone »
+const back=load("qt-host"),lien=location.hash.slice(1).toUpperCase();
+if(ME.m&&ME.pic)import("./avatar/buste.js").then(b=>{if(ME.mv!==b.VERSION)redessine().then(render)}).catch(()=>{});
+if(inClaude)render();
+else if(back?.code?.length===6&&Date.now()-back.at<36e5&&(!lien||lien===back.code))host(back);
+else if(ME.name&&ME.code?.length===6&&(!lien||lien===ME.code))join(ME.code);
+else if(ME.name&&ME.pic&&/^[A-Z0-9]{6}$/.test(lien))join(lien); // téléphone reconnu : il entre directement
 else render();
 }
 </script></body></html>

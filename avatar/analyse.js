@@ -3,13 +3,14 @@ import{FaceLandmarker,ImageSegmenter,FilesetResolver}from"./lib/vision_bundle.mj
 import{N}from"./buste.js";
 const ici=f=>new URL("./lib/"+f,import.meta.url).href,TAU=Math.PI*2,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 let outils;
+const allure=async()=>{const G=await import("./lib/genre.mjs");await G.tf.setBackend("cpu");await G.tf.ready();await G.nets.ageGenderNet.loadFromUri(new URL("./lib",import.meta.url).href);return G};
 export const charge=()=>outils||=(async()=>{const w={wasmLoaderPath:ici("vision_wasm_internal.js"),wasmBinaryPath:ici("vision_wasm_internal.wasm")};
  const f=await FaceLandmarker.createFromOptions(w,{baseOptions:{modelAssetPath:ici("face.task"),delegate:"CPU"},runningMode:"IMAGE",numFaces:4,minFaceDetectionConfidence:.4,outputFaceBlendshapes:true});
- const[h,q]=await Promise.all(["hair.tflite","personne.tflite"].map(n=>ImageSegmenter.createFromOptions(w,{baseOptions:{modelAssetPath:ici(n),delegate:"CPU"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true})));return{f,h,q}})().catch(e=>{outils=null;throw e});
+ const[g,h,q]=await Promise.all([allure().catch(()=>null),...["hair.tflite","personne.tflite"].map(n=>ImageSegmenter.createFromOptions(w,{baseOptions:{modelAssetPath:ici(n),delegate:"CPU"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true}))]);return{f,h,q,g}})().catch(e=>{outils=null;throw e});
 const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]??0},lum=c=>.3*c[0]+.59*c[1]+.11*c[2];
 const median=l=>l.length?[0,1,2].map(i=>med(l.map(c=>c[i]))):null;
 
-export async function analyse(img){const{f,h,q}=await charge();
+export async function analyse(img){const{f,h,q,g:G}=await charge();
  let p=null,bs,W=img.width,Hh=img.height;const res=f.detect(img);
  // le plus grand visage de la photo
  let best=0;res.faceLandmarks.forEach((l,i)=>{const d=Math.hypot((l[234].x-l[454].x)*W,(l[234].y-l[454].y)*Hh);if(d>best){best=d;p=l;bs=res.faceBlendshapes[i]?.categories}});
@@ -17,6 +18,8 @@ export async function analyse(img){const{f,h,q}=await charge();
  const P=i=>[p[i].x*W,p[i].y*Hh],u=best/2,a=P(33),b=P(263),rot=Math.atan2(b[1]-a[1],b[0]-a[0]),o=P(168),co=Math.cos(rot),si=Math.sin(rot);
  // repère du visage : x vers la droite, y vers le haut, unité = demi-largeur ; centré entre les tempes
  const c0=(P(234)[0]+P(454)[0])/2-o[0],loc=i=>{const[x,y]=P(i),X=x-o[0],Y=y-o[1];return[(X*co+Y*si)/u,-(-X*si+Y*co)/u]},cx=(loc(234)[0]+loc(454)[0])/2,L=i=>{const q=loc(i);return[q[0]-cx,q[1]]};
+ // allure féminine (+1) ou masculine (-1), pour marquer les traits du personnage ; 0 si le modèle manque ou hésite
+ let genre=0;if(G)try{let t=0;const mx=(P(234)[0]+P(454)[0]+P(10)[0]+P(152)[0])/4,my=(P(234)[1]+P(454)[1]+P(10)[1]+P(152)[1])/4;for(const[s,w]of[[1.15,.65],[1.35,.35]]){const c=document.createElement("canvas");c.width=c.height=160;const g=c.getContext("2d"),k=80/(u*s);g.translate(80,80);g.scale(k,k);g.rotate(-rot);g.drawImage(img,-mx,-my);const v=await G.nets.ageGenderNet.predictAgeAndGender(c);t+=w*(v.gender==="female"?v.genderProbability:1-v.genderProbability)}genre=cl((t-.5)*4,-1,1)}catch(e){console.warn("allure",e)}
  // image redressée : 512 px couvrant 4,7 unités, visage au centre
  const S=512,K=S/4.7,c=document.createElement("canvas");c.width=c.height=S;const g=c.getContext("2d",{willReadFrequently:true});g.fillStyle="#888";g.fillRect(0,0,S,S);{const f=document.createElement("canvas");f.width=f.height=6;f.getContext("2d").drawImage(img,0,0,6,6);g.drawImage(f,0,0,S,S)}g.translate(S/2-cx*K,S*.42);g.scale(K/u,K/u);g.rotate(-rot);g.drawImage(img,-o[0],-o[1]);
  const px=g.getImageData(0,0,S,S).data,masque=t=>{const r=t.segment(c),l=r.confidenceMasks,k=l[l.length-1],v={w:k.width,h:k.height,d:k.getAsFloat32Array().slice()};r.close?.();return v},ch=masque(h),pe=masque(q),mw=ch.w,mh=ch.h,mask=ch.d;
@@ -67,7 +70,7 @@ export async function analyse(img){const{f,h,q}=await charge();
  const ir=[468,473].flatMap(i=>{const q=L(i),k=Math.abs(L(i===468?469:474)[0]-q[0])*.68;return Array.from({length:16},(_,j)=>C(q[0]+Math.cos(j/16*TAU)*k,q[1]+Math.sin(j/16*TAU)*k*.7-.01))}).filter(v=>lum(v)<170);const iris=(median(ir)||[70,48,36]).map(v=>cl(v*.95,18,150));
  const D=(a,b)=>Math.hypot(L(a)[0]-L(b)[0],L(a)[1]-L(b)[1]),B=k=>bs?.find(x=>x.categoryName===k)?.score||0,m=(v,d,t,a,z)=>cl(mix(d,v,t),a,z);
  // on garde les écarts de chacun autour d'un visage moyen, sans les caricaturer
- return{skin:cor(skin),hair:cor(hair),poil:pl.length?cor(median(pl)):cor(hair),...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,beard,bouc,mous,
+ return{genre:pl.length&&genre<.9?Math.min(genre,-.6):genre,skin:cor(skin),hair:cor(hair),poil:pl.length?cor(median(pl)):cor(hair),...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,beard,bouc,mous,
   chin:m(chin-.27,1.2,.8,1.05,1.4),jaw:m(D(172,397)/2,.8,.8,.66,.94),eyeX:m((D(33,263)+D(133,362))/4,.44,.6,.39,.5),eyeO:cl(((D(159,145)+D(386,374))/2/((D(33,133)+D(362,263))/2)-.16)/.24),
   brow:m((L(105)[1]+L(334)[1])/2+.05,.36,.5,.28,.46),browT:m((D(105,52)+D(334,282))/2*.36,.055,.7,.035,.085),nose:m(D(129,358)/2,.27,.9,.18,.4),noseY:m(L(4)[1]+.06,-.45,.5,-.56,-.36),
   mouthW:m(D(61,291)/2,.37,.7,.28,.48),mouthY:m((L(13)[1]+L(14)[1])/2+.2,-.76,.5,-.88,-.66),smile:cl(.3+(B("mouthSmileLeft")+B("mouthSmileRight"))*.5)}}
