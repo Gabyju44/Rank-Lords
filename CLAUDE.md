@@ -2,7 +2,7 @@
 
 Page statique sans build, servie par GitHub Pages depuis `main` à la racine. Tout push sur `main` met le site en ligne.
 
-- `themes.js` : les paquets de thèmes (`PACKS`). `index.html` : styles, règles, réseau, écrans. `qrcode.js` et `avatar/lib/` : bibliothèques tierces, ne pas modifier.
+- `themes.js` : les grands thèmes (`PACKS` : `n` nom, `d` description, `t` liste). Celui qui crée le salon choisit l'ambiance (`ambiances()`), son choix est gardé dans `qt-me`. `index.html` : styles, règles, réseau, écrans. `qrcode.js` (dessine), `jsqr.js` (lit) et `avatar/lib/` : bibliothèques tierces, ne pas modifier.
 - `avatar/analyse.js` mesure le visage sur la photo, `avatar/buste.js` sculpte le personnage 3D (réglages dans `DEF`). Chargés seulement quand on crée un avatar. Aucune question n'est posée au joueur, et la photo ne quitte jamais son téléphone.
 - `avatars/` : personnages de départ et couronne, refabriqués par `node tools/avatars.js`. À relancer si `buste.js` change, car la couronne et les bustes partagent le même cadrage.
 - La couronne va au roi de la manche et à lui seul (`estRoi`), puis au vainqueur final.

@@ -13,6 +13,7 @@ Le roi classe les autres selon un thème secret, la table devine lequel.
 Le site se met à jour tout seul après chaque modification de la branche `main`.
 
 `qrcode.js` : QR Code Generator, (c) Kazuhiko Arase, licence MIT.
+`jsqr.js` : [jsQR](https://github.com/cozmo/jsQR), licence Apache 2.0.
 `avatar/lib/` : [three.js](https://threejs.org), licence MIT, et [MediaPipe](https://github.com/google-ai-edge/mediapipe) avec ses modèles, (c) Google, licence Apache 2.0, et [face-api](https://github.com/vladmandic/face-api) (`genre.mjs`, `age_gender_model*`), licence MIT, avec TensorFlow.js, licence Apache 2.0.
 
 ## Avatars

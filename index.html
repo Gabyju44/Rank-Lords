@@ -75,12 +75,21 @@ ol.how{margin:0;padding-left:1.3em;display:grid;gap:8px}
 .roue{width:84px;height:84px;border-radius:50%;border:10px solid #fff4;border-top-color:var(--sun);animation:tour 1s linear infinite}@keyframes tour{to{transform:rotate(1turn)}}
 .num.on{background:var(--sun)}
 .face{display:flex;align-items:center;gap:14px}.face>svg{width:96px;height:96px;flex:none}.face .col{flex:1;gap:4px}
+.amb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.amb button{display:grid;align-content:start;gap:4px;text-align:left;padding:14px;border-radius:18px;font-size:18px;line-height:1.15;background:var(--deep);color:#fff}
+.amb small{font-weight:400;font-size:14px;line-height:1.3}.amb button.sel{background:var(--sun);color:var(--ink)}
+#scan{border:0;padding:16px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border-radius:24px;background:var(--bg);color:#fff}
+#scan::backdrop{background:#1a030dcc}#scan h2{margin:0 0 12px}#scan p{margin:12px 0;min-height:2.6em}#scan button{width:100%}
+.viseur{position:relative;aspect-ratio:1;max-height:60dvh;margin:auto;border-radius:18px;overflow:hidden;background:#000}
+.viseur video{width:100%;height:100%;object-fit:cover;display:block}
+.viseur:after{content:"";position:absolute;inset:14%;border:5px solid var(--sun);border-radius:22px;pointer-events:none}
 .file{position:fixed;left:-999px;width:1px;opacity:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="rond"><circle cx="50" cy="50" r="48"/></clipPath></defs></svg>
 <input class="file" id="fcam" type="file" accept="image/*" capture="user" tabindex="-1" aria-label="Prendre une photo"><input class="file" id="ffile" type="file" accept="image/*" tabindex="-1" aria-label="Choisir une image">
 <div id="net" role="status"></div><main id="app"></main>
+<dialog id="scan" aria-labelledby="scant"><h2 id="scant">Scanne le QR code</h2><div class="viseur"><video playsinline muted></video></div><p role="status"></p><button type="button">Fermer</button></dialog>
 <script src="qrcode.js"></script>
 <script src="themes.js"></script>
 <script>
@@ -115,7 +124,7 @@ const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label
 <g fill="#2b0615" font-family="Lilita One,sans-serif" font-size="54" text-anchor="middle"><text x="190" y="220">1</text><text x="80" y="248" font-size="42">2</text><text x="303" y="255" font-size="36">3</text></g></svg></div>`;
 
 /* ---------- Règles du jeu (tournent sur le téléphone de l'hôte) ---------- */
-const newGame=code=>({code,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:["tranquille","soiree","absurde"],turns:1},custom:[],used:[],queue:[],round:0});
+const newGame=code=>({code,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:(ME.packs||[]).filter(k=>PACKS[k]).length?ME.packs.filter(k=>PACKS[k]):["tranquille","soiree","absurde"],turns:1},custom:[],used:[],queue:[],round:0});
 const P=(g,id)=>g.players.find(p=>p.id===id);
 const king=g=>P(g,g.queue[g.round]);
 const pool=g=>[...g.set.packs.flatMap(k=>PACKS[k].t),...g.custom];
@@ -212,7 +221,7 @@ const reader=fn=>{let q=Promise.resolve();const k=key,n=()=>net;return(t,d)=>{co
 const inClaude=!!window.claude||window.parent!==window||/claude/.test(location.hostname); // aperçu Claude : pas de réseau, on renvoie vers le site
 let who=null; // "host" | "guest"
 let G=null,S=null,Me=null,net=null,ME=load("qt-me")||{},pend=null,hostUp=true,err="",screen="home",tries=0,joinT=0;
-let nudge=()=>{},draft={name:ME.name||"",code:""},order=[],oround="",kicking=false,renom=false,timer;
+let nudge=()=>{},draft={name:ME.name||"",code:""},order=[],oround="",kicking=false,renom=false,choix=false,timer;
 if(!ME.v3){ME.v3=1;ME.pic=ME.ph=""} // anciens avatars découpés
 if(!ME.sec){ME.sec=rid(16);save("qt-me",ME)}
 const base=()=>"quitrone/v2/"+room;
@@ -256,7 +265,7 @@ async function join(code){code=clean(code,8).toUpperCase().replace(/[^A-Z0-9]/g,
  clearInterval(timer);timer=setInterval(()=>{if(!(S&&Me)){if(Date.now()-joinT>14e3)return quit("Aucune partie trouvée avec le code "+code+".");hello()}else{sendPic();if(pend){if(pend.done())pend=null;else tx(b+"/in",pend.m)}}},2500);
  awake();render()}
 
-function quit(msg=""){clearInterval(timer);clearTimeout(timer);const n=net;net=null;run++;asking=false;if(n)txq.then(()=>setTimeout(()=>n.end(),60));who=null;G=S=Me=pend=null;if(ME.code)draft.code=ME.code;delete ME.code;save("qt-me",ME);if(location.hash)history.replaceState(null,"",location.pathname+location.search);renom=false;screen="home";err=msg;kicking=false;hostUp=true;bar("");render()}
+function quit(msg=""){clearInterval(timer);clearTimeout(timer);const n=net;net=null;run++;asking=false;if(n)txq.then(()=>setTimeout(()=>n.end(),60));who=null;G=S=Me=pend=null;if(ME.code)draft.code=ME.code;delete ME.code;save("qt-me",ME);if(location.hash)history.replaceState(null,"",location.pathname+location.search);renom=choix=false;screen="home";err=msg;kicking=false;hostUp=true;bar("");render()}
 
 /* Toutes les actions passent ici */
 function go(m,done){
@@ -277,7 +286,7 @@ const V={
 home(){const r=who?null:load("qt-host"),connu=ME.name&&ME.pic&&!renom,fresh=g=>g&&g.code?.length===6&&Date.now()-g.at<432e5;
  const h=location.hash.slice(1);if(h&&!draft.code&&/^[A-Za-z0-9]{6}$/.test(h))draft.code=h.toUpperCase();
  const inv=!!draft.code&&draft.code===h.toUpperCase();
- const J=`<div class="col"><label>Code de la partie${fld("code","Ex. AK7PMX",6,'autocapitalize="characters"')}</label>${btn("join","Rejoindre",inv?"go":"")}</div>`;
+ const J=`<div class="col">${inv?"":btn("scan","Scanner un QR code")}<label>Code de la partie${fld("code","Ex. AK7PMX",6,'autocapitalize="characters"')}</label>${btn("join","Rejoindre",inv?"go":"")}</div>`;
  return `${SCENE}<div class="col"><h1>Qui trône ?</h1><p>Le roi vous classe selon un thème secret. À vous de deviner lequel.</p></div>
  ${err?`<p role="alert"><b>${esc(err)}</b></p>`:""}
  ${inClaude?`<div class="card"><h3>Chacun joue sur son téléphone</h3><p>Ouvre cette adresse sur chaque téléphone :</p><p><b>gabyju44.github.io/Rank-Lords</b></p></div>`:
@@ -286,17 +295,18 @@ home(){const r=who?null:load("qt-host"),connu=ME.name&&ME.pic&&!renom,fresh=g=>g
  ${connu?btn("renom","Changer de prénom","txt"):""}</div>`}${RULES}`},
 wait(){return `${SCENE}<div class="col mid"><h2>Connexion…</h2><p>${who==="guest"?"On cherche la partie "+esc(ME.code)+".":"On prépare ta partie."}</p>${btn("menu","Annuler","txt")}</div>`},
 lobby(){const boss=who!=="guest";
+ if(boss&&choix)return `${top("Nouveau salon")}<div class="col"><h2>Quelle ambiance ?</h2><p>Choisis un ou plusieurs grands thèmes. Les questions de la partie viendront de là.</p></div>${ambiances()}${btn("choisi",S.set.packs.length||S.nc>4?"Ouvrir le salon":"Choisis au moins un grand thème","go push","",S.set.packs.length||S.nc>4?"":"disabled")}`;
  const n=S.players.length,few=n<3,no=!S.set.packs.length&&S.nc<5;
  return `${top(pl(n,"joueur"))}
  ${invCard()}
  <div class="people">${S.players.map(p=>kicking&&p.id!==Me.id?`<button class="who" data-a="kick" data-x="${p.id}">${av(p)}Retirer ${esc(p.name)}</button>`:`<div class="who">${av(p)}${esc(p.name)}${p.id===Me.id?" (toi)":""}</div>`).join("")}</div>
  ${faceBox()}
  ${who==="host"&&n>1?btn("tkick",kicking?"Terminé":"Retirer un joueur","txt"):""}
- ${boss?`<div class="col"><h3>Thèmes</h3><div class="row">${Object.entries(PACKS).map(([k,p])=>btn("pack",p.n,"chip"+(S.set.packs.includes(k)?" sel":""),k,`aria-pressed="${S.set.packs.includes(k)}"`)).join("")}</div></div>
- <div class="col"><h3>Points</h3><div class="row">${[["duel","Chacun pour soi"],["coop","Tous ensemble"]].map(([k,l])=>btn("mode",l,"chip"+(S.set.mode===k?" sel":""),k,`aria-pressed="${S.set.mode===k}"`)).join("")}</div></div>
+ <div class="col"><h3>Ambiance</h3><p>${S.set.packs.map(k=>PACKS[k]?.n).filter(Boolean).join(", ")||"Seulement vos propres thèmes"}</p>${boss?btn("ambiance","Changer l'ambiance"):""}</div>
+ ${boss?`<div class="col"><h3>Points</h3><div class="row">${[["duel","Chacun pour soi"],["coop","Tous ensemble"]].map(([k,l])=>btn("mode",l,"chip"+(S.set.mode===k?" sel":""),k,`aria-pressed="${S.set.mode===k}"`)).join("")}</div></div>
  <div class="col"><h3>Chacun est roi</h3><div class="row">${[1,2,3].map(k=>btn("turns",k+" fois","chip"+(S.set.turns===k?" sel":""),k,`aria-pressed="${S.set.turns===k}"`)).join("")}</div></div>`:""}
  <div class="col"><h3>Vos propres thèmes</h3><form id="ftheme" class="row"><input id="theme" aria-label="Ton thème" value="${esc(draft.theme||"")}" placeholder="Qui…" maxlength="90" autocomplete="off" style="flex:3"><button>Ajouter</button></form><p class="hint">${S.nc?pl(S.nc,"thème")+" maison dans la pioche.":"Une blague entre vous ? Elle peut tomber pendant la partie."}</p></div>
- ${boss?btn("start",few?"Il faut au moins 3 joueurs":no?"Choisis au moins un paquet":"Lancer la partie","go","",few||no?"disabled":""):'<p class="mid"><b>L\'hôte lance la partie quand tout le monde est là.</b></p>'}`},
+ ${boss?btn("start",few?"Il faut au moins 3 joueurs":no?"Choisis au moins un grand thème":"Lancer la partie","go","",few||no?"disabled":""):'<p class="mid"><b>L\'hôte lance la partie quand tout le monde est là.</b></p>'}`},
 choose(){const k=pers(S.king),mine=Me.id===S.king;
  if(!mine||!Me.themes)return waitK(k,"choisit un thème en secret.");
  return `${head()}<h2>À toi de régner, ${esc(k.name)}</h2><p>Choisis un thème et garde-le pour toi.</p><div class="col">${Me.themes.map(t=>btn("pick",esc(t),"opt",t)).join("")}</div>${btn("reroll","Piocher trois autres thèmes","txt")}`},
@@ -325,6 +335,7 @@ end(){const duel=S.set.mode==="duel",s=[...S.players].sort((a,b)=>b.score-a.scor
  :`<div class="mid col">${av2(S.players[0]||{av:0})}<h2>${S.team.ok} sur ${S.team.tot}</h2><p>${r>=.8?"Vous vous connaissez beaucoup trop bien.":r>=.5?"Belle bande de potes, avec quelques zones d'ombre.":r>=.25?"Il va falloir se parler un peu plus.":"Vous êtes sûrs de vous être déjà rencontrés ?"}</p></div>`}
  ${who==="guest"?"<p>L'hôte peut relancer une partie.</p>":btn("lobby","Rejouer","go push")}`}};
 const faceBox=()=>`<div class="face">${av({av:who&&Me?pers(Me.id).av:ME.av??6,pic:ME.pic})}<div class="col">${btn("cam",ME.pic?"Refaire mon avatar":"Créer mon avatar en photo")}${ME.pic?(ME.m?btn("allure",ME.m.genre>0?"Traits plus masculins":"Traits plus féminins","txt"):"")+btn("nopic","Enlever mon avatar","txt"):btn("upload","Choisir une image","txt")}</div></div>`;
+const ambiances=()=>`<div class="amb">${Object.entries(PACKS).map(([k,p])=>btn("pack",`${p.n}<small>${p.d}</small>`,S.set.packs.includes(k)?"sel":"",k,`aria-pressed="${S.set.packs.includes(k)}"`)).join("")}</div>`;
 const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
 const av2=n=>`<div style="width:min(190px,50vw)">${av(n)}</div>`;
 const head=()=>top(`${amK()?`<svg viewBox="18 -6 64 34" aria-label="Tu es roi">${CROWN}</svg>`:""}Manche ${S.round+1} sur ${S.total}`);
@@ -340,7 +351,7 @@ function render(){
  const v=S&&Me&&(who!=="host"||net?.up||screen==="game")?S.phase:screen;if(S&&Me&&v===S.phase)screen="game";
  if(asking)return;
  const f=document.activeElement,id=f?.tagName==="INPUT"?f.id:"",sel=id&&f.selectionStart;
- const key=v+(S?.round??""),html=V[v]?V[v]():V.wait();
+ const key=v+(S?.round??"")+choix,html=V[v]?V[v]():V.wait();
  document.body.className=amK()?"king":"";
  if(html===render.last)return;
  app.innerHTML=render.last=html;if(key===lastKey)app.querySelectorAll(".pod>div").forEach(e=>e.style.animation="none");
@@ -364,12 +375,32 @@ async function fabrique(f){const n=++essai;
   asking=false;sculpte(t.buste,m);navigator.storage?.persist?.().catch(()=>{});A.stay()}
  catch(e){console.warn("avatar",e);if(n===essai)rate("L'avatar n'a pas pu se créer","Vérifie ta connexion et réessaie. Tu peux aussi jouer avec ton personnage actuel.")}}
 for(const f of[$("#fcam"),$("#ffile")])f.addEventListener("change",()=>{const x=f.files[0];f.value="";if(x)fabrique(x)});
+/* ---------- Lecteur de QR code : une fenêtre par-dessus la page, avec la caméra arrière ---------- */
+const scan=$("#scan"),oeil=scan.querySelector("video"),dit=t=>{scan.querySelector("p").textContent=t};
+let flux=null,tour=0;
+const lecteur=async()=>{if("BarcodeDetector"in window)try{if((await BarcodeDetector.getSupportedFormats()).includes("qr_code")){const d=new BarcodeDetector({formats:["qr_code"]});return async()=>(await d.detect(oeil)).map(q=>q.rawValue)}}catch{}
+ if(!window.jsQR)await new Promise((ok,non)=>{const e=document.createElement("script");e.src="jsqr.js";e.onload=ok;e.onerror=()=>{e.remove();non(Error("lecteur"))};document.head.append(e)});
+ const c=document.createElement("canvas"),g=c.getContext("2d",{willReadFrequently:true});
+ return async()=>{const k=Math.min(1,640/Math.max(oeil.videoWidth,oeil.videoHeight));c.width=oeil.videoWidth*k;c.height=oeil.videoHeight*k;g.drawImage(oeil,0,0,c.width,c.height);const q=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"dontInvert"});return q?[q.data]:[]}};
+const codeDe=t=>{t=t.trim();if(/^[A-Z0-9]{6}$/i.test(t))return t.toUpperCase();try{const u=new URL(t),h=u.hash.slice(1);return u.origin===location.origin&&/^[A-Z0-9]{6}$/i.test(h)?h.toUpperCase():""}catch{return""}};
+const coupe=()=>{tour++;flux?.getTracks().forEach(t=>t.stop());flux=oeil.srcObject=null};
+scan.addEventListener("close",coupe);scan.querySelector("button").addEventListener("click",()=>scan.close());
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&scan.open)scan.close()});
+async function scanne(){const n=++tour;dit("On ouvre l'appareil photo…");scan.showModal();
+ try{if(!navigator.mediaDevices?.getUserMedia)throw Error("caméra");
+  const f=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});if(n!==tour)return f.getTracks().forEach(t=>t.stop());
+  flux=f;oeil.srcObject=f;await oeil.play();const lit=await lecteur();if(n!==tour)return;dit("Place le QR code dans le cadre jaune.");
+  while(n===tour){if(oeil.videoWidth){const l=await lit().catch(()=>[]);if(n!==tour)return;const c=l.map(codeDe).find(Boolean);
+    if(c){navigator.vibrate?.(60);scan.close();draft.code=c;if(clean(draft.name,16))return A.join();history.replaceState(null,"","#"+c);err="Partie trouvée ! Écris ton prénom, puis touche Rejoindre.";render();$("#name")?.focus();return}
+    if(l.length)dit("Ce QR code n'est pas celui d'une partie.")}
+   await new Promise(r=>setTimeout(r,120))}}
+ catch(e){if(n!==tour)return;console.warn("scan",e);coupe();dit(e.name==="NotAllowedError"?"L'appareil photo est bloqué. Autorise-le pour ce site dans les réglages du navigateur, ou tape le code de la partie.":"Impossible d'ouvrir l'appareil photo ici. Tape plutôt le code de la partie.")}}
 function setPic(x){ME.pic=x;ME.ph=x?rid(6):"";save("qt-me",ME);if(who==="host"){const p=P(G,Me.id),old=p.ph;if(act(G,Me.id,{t:"photo",x,ph:ME.ph},true)){if(old)tx(base()+"/a/"+old,"",true);pushPic(p);commit()}}else if(who==="guest")nudge()}
 function ask(){if(screen==="wait"&&!S)return quit();
  overlay(`<div class="col" style="margin:auto 0"><h2>Quitter la partie ?</h2><p>${who==="host"?"Tu es l'hôte : la partie s'arrête pour tout le monde.":"Tu pourras revenir avec le code."}</p>${btn("stay","Rester","go")}${btn("bye","Quitter")}</div>`)}
 
 const A={
- create(){ME.name=clean(draft.name,16);if(!ME.name){err="Écris d'abord ton prénom.";render();$("#name")?.focus();return}save("qt-me",ME);tries=0;host()},
+ create(){ME.name=clean(draft.name,16);if(!ME.name){err="Écris d'abord ton prénom.";render();$("#name")?.focus();return}save("qt-me",ME);tries=0;choix=true;host()},
  join(){ME.name=clean(draft.name,16);if(!ME.name){err="Écris d'abord ton prénom.";render();$("#name")?.focus();return}join(draft.code||"")},
  rhost(){const g=load("qt-host");if(g)host(g)},
  cam(){atelier().catch(()=>{});$("#fcam").click()},upload(){atelier().catch(()=>{});$("#ffile").click()},recam(){$("#fcam").click()},
@@ -380,7 +411,7 @@ const A={
  bye(){asking=false;if(who==="host"){const b=base();for(const p of G.players){tx(b+"/p/"+p.sec,"",true);if(p.ph)tx(b+"/a/"+p.ph,"",true)}tx(b+"/state","",true);tx(b+"/host","",true);save("qt-host",null)}
   else if(net)tx(base()+"/in",JSON.stringify({t:"leave",sec:ME.sec}));quit()},
  copy(x,e){const u=location.href.split("#")[0]+"#"+S.code;navigator.clipboard?.writeText(u).then(()=>e.textContent="Lien copié",()=>e.textContent="Copie impossible")},
- pack(k){const s=G.set;s.packs=s.packs.includes(k)?s.packs.filter(p=>p!==k):[...s.packs,k];commit()},
+ pack(k){const s=G.set;s.packs=s.packs.includes(k)?s.packs.filter(p=>p!==k):[...s.packs,k];ME.packs=s.packs;save("qt-me",ME);commit()},choisi(){choix=false;render()},ambiance(){choix=true;render()},scan(){scanne()},
  mode(k){G.set.mode=k;commit()},turns(k){G.set.turns=+k;commit()},
  tkick(){kicking=!kicking;render()},kick(x){go({t:"kick",x:+x})},
  start(){kicking=false;go({t:"start"})},

@@ -17,6 +17,8 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Pas de mode un seul téléphone** : retiré à la demande.
 - **Téléphone reconnu sans compte** : identifiant secret gardé dans le navigateur. Pas l'adresse IP, partagée par tout le wifi et changeante.
 - **Traits féminins ou masculins** devinés sur la photo par un modèle local, avec un bouton facultatif pour corriger.
+- **Ambiance** : à la création du salon, on choisit parmi 10 grands thèmes de 35 questions, dont humour noir et +18. Tout le monde voit l'ambiance avant de jouer.
+- **QR code lu dans le jeu** : fenêtre par-dessus la page, caméra arrière, image jamais envoyée.
 - **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
 - **iakaframe allégé** : commandes adaptées au projet, sans serveur Forgejo et sans le réglage qui supprime les demandes d'autorisation.
