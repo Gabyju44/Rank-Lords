@@ -17,10 +17,12 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Pas de mode un seul téléphone** : retiré à la demande.
 - **Téléphone reconnu sans compte** : identifiant secret gardé dans le navigateur. Pas l'adresse IP, partagée par tout le wifi et changeante.
 - **Traits féminins ou masculins** devinés sur la photo par un modèle local, avec un bouton facultatif pour corriger.
-- **Ambiance** : à la création du salon, on choisit parmi 10 grands thèmes de 35 questions, dont humour noir et +18. Tout le monde voit l'ambiance avant de jouer.
+- **Ambiance** : à la création du salon, on choisit **un seul** grand thème parmi 11 (10 de 35 questions, et « Créez vos questions »), dont humour noir et +18. Tout le monde voit l'ambiance avant de jouer.
 - **QR code lu dans le jeu** : fenêtre par-dessus la page, caméra arrière, image jamais envoyée.
 - **Nom** : King Lord (avant : Qui trône ?). L'adresse garde Rank-Lords.
 - **Questions des joueurs** : plus d'ajout libre dans le salon ; un grand thème « Créez vos questions », avec 1 à 5 questions par personne choisies par l'owner.
+- **Médaille** 3D sur le joueur en tête ; à égalité, celui qui était déjà premier la garde.
+- **Classement caché** jusqu'à ce que le roi le montre.
 - **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
 - **iakaframe allégé** : commandes adaptées au projet, sans serveur Forgejo et sans le réglage qui supprime les demandes d'autorisation.

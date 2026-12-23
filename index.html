@@ -117,7 +117,8 @@ const PIC={}; // avatars reçus, rangés par identifiant
 const okPic=x=>typeof x==="string"&&x.length<6e4&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
 /* La couronne ne va qu'au roi de la manche ; k la force pour le vainqueur final */
 const estRoi=p=>!!S&&p.id!==undefined&&p.id===S.king&&["choose","rank","vote","reveal"].includes(S.phase);
-const av=(p,k=estRoi(p))=>{const x=p.pic||PIC[p.ph];return `<svg viewBox="0 0 100 100" aria-hidden="true"${k?' class="couronne"':""}><g clip-path="url(#rond)"><image href="${okPic(x)?x:"avatars/"+Math.abs(p.av|0)%12+".jpg"}" width="100" height="100"/></g><circle cx="50" cy="50" r="48" fill="none" stroke="#2b0615" stroke-width="3"/>${k?'<image href="avatars/couronne.webp" width="100" height="100"/>':""}</svg>`};
+const enTete=p=>!!S&&p.id!==undefined&&p.id===S.lead&&S.set.mode==="duel"&&!["lobby","write"].includes(S.phase);
+const av=(p,k=estRoi(p))=>{const x=p.pic||PIC[p.ph];return `<svg viewBox="0 0 100 100" aria-hidden="true" overflow="visible"${k?' class="couronne"':""}><g clip-path="url(#rond)"><image href="${okPic(x)?x:"avatars/"+Math.abs(p.av|0)%12+".jpg"}" width="100" height="100"/></g><circle cx="50" cy="50" r="48" fill="none" stroke="#2b0615" stroke-width="3"/>${k?'<image href="avatars/couronne.webp" width="100" height="100"/>':""}${enTete(p)?'<image class="tete" href="avatars/medaille.webp" x="54" y="59" width="42" height="42"/>':""}</svg>`};
 const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label="Trois personnages sur un podium, celui du milieu porte une couronne">
 <path d="M200 0 60 270h280z" fill="#a50f40"/><path d="M200 0 130 270h140z" fill="#c4164c"/>
 <g fill="#ffe04d"><path d="M40 40l14 6-6 12zM350 60l12-8 2 14zM96 48l10-4v12zM310 26l12 4-10 8z"/></g><g fill="#3ec6ff"><circle cx="70" cy="22" r="5"/><circle cx="332" cy="94" r="6"/><circle cx="24" cy="110" r="4"/></g>
@@ -128,7 +129,7 @@ const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label
 
 PACKS.perso={n:"Créez vos questions",d:"Chacun écrit les siennes juste avant de jouer",t:[]}; // questions des joueurs, dans g.ecrits
 /* ---------- Règles du jeu (tournent sur le téléphone de l'owner) ---------- */
-const newGame=code=>({code,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:(ME.packs||[]).filter(k=>PACKS[k]).length?ME.packs.filter(k=>PACKS[k]):["tranquille","soiree","absurde"],turns:1,nq:[1,2,3,4,5].includes(ME.nq)?ME.nq:2},ecrits:{},used:[],queue:[],round:0});
+const newGame=code=>({code,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:{mode:"duel",packs:[(ME.packs||[]).find(k=>PACKS[k])||"tranquille"],turns:1,nq:[1,2,3,4,5].includes(ME.nq)?ME.nq:2},ecrits:{},used:[],queue:[],round:0});
 const P=(g,id)=>g.players.find(p=>p.id===id);
 const king=g=>P(g,g.queue[g.round]);
 const perso=g=>g.set.packs.includes("perso")?Object.values(g.ecrits).flat():[];
@@ -144,11 +145,14 @@ function addPlayer(g,name,sec,face){
  const p={id:g.seq++,name:n,sec,av:a,score:0};g.players.push(p);
  if(!["lobby","write","end"].includes(g.phase))g.queue.push(p.id);return p}
 function startRound(g){Object.assign(g,{phase:"choose",cast:g.players.map(p=>p.id),themes:cards(g,3),theme:null,order:[],options:[],votes:{},gains:{}})}
-function start(g){g.players.forEach(p=>p.score=0);g.team={ok:0,tot:0};const q=mix(g.players.map(p=>p.id));g.queue=Array.from({length:g.set.turns},()=>q).flat();g.round=0;startRound(g)}
+function start(g){g.players.forEach(p=>p.score=0);g.team={ok:0,tot:0};g.lead=null;const q=mix(g.players.map(p=>p.id));g.queue=Array.from({length:g.set.turns},()=>q).flat();g.round=0;startRound(g)}
 const voters=g=>g.cast.filter(id=>id!==g.queue[g.round]);
-function reveal(g){const ok=g.options.indexOf(g.theme),k=king(g);g.gains={};
+/* Un seul joueur en tête. Égalité : celui qui l'était déjà garde la place, sinon celui qui était devant avant la manche */
+function tete(g,avant={}){const m=Math.max(0,...g.players.map(p=>p.score)),c=m?g.players.filter(p=>p.score===m):[];if(c.some(p=>p.id===g.lead))return;
+ const a=Math.max(...c.map(p=>avant[p.id]||0)),d=c.filter(p=>(avant[p.id]||0)===a);g.lead=d.length===1?d[0].id:null}
+function reveal(g){const avant=Object.fromEntries(g.players.map(p=>[p.id,p.score]));const ok=g.options.indexOf(g.theme),k=king(g);g.gains={};
  for(const id of voters(g)){g.team.tot++;if(g.votes[id]===ok){g.team.ok++;g.gains[id]=2;P(g,id).score+=2;g.gains[k.id]=(g.gains[k.id]||0)+1;k.score++}}
- g.phase="reveal"}
+ tete(g,avant);g.phase="reveal"}
 function next(g){if(g.round+1>=g.queue.length)g.phase="end";else{g.round++;startRound(g)}}
 /* pid : joueur qui agit ; boss : c'est l'owner. Renvoie true si l'état change. */
 function act(g,pid,m,boss){const isK=king(g)?.id===pid;
@@ -175,7 +179,7 @@ function act(g,pid,m,boss){const isK=king(g)?.id===pid;
  case"kick":return kick(g,m.x)}
  return false}
 function kick(g,id){const p=P(g,id);if(!p)return false;if(who==="host"){tx(base()+"/p/"+p.sec,"",true);if(p.ph)tx(base()+"/a/"+p.ph,"",true)}const live=!["lobby","write","end"].includes(g.phase),wasK=live&&king(g)?.id===id;
- g.players=g.players.filter(x=>x.id!==id);if(g.phase==="write"){if(g.players.length<3)g.phase="lobby";else if(tousEcrits(g))start(g)}if(!live)return true;
+ g.players=g.players.filter(x=>x.id!==id);tete(g);if(g.phase==="write"){if(g.players.length<3)g.phase="lobby";else if(tousEcrits(g))start(g)}if(!live)return true;
  g.queue=g.queue.filter((q,i)=>q!==id||i<g.round||(i===g.round&&g.phase==="reveal"));
  g.queue.forEach((q,i)=>{if(q===id)g.queue[i]=g.players[0]?.id});
  if(g.players.length<3){g.phase=g.phase==="reveal"||g.team.tot?"end":"lobby";return true}
@@ -184,14 +188,14 @@ function kick(g,id){const p=P(g,id);if(!p)return false;if(who==="host"){tx(base(
  else if(g.phase==="vote"&&voters(g).every(i=>g.votes[i]!==undefined))reveal(g);
  return true}
 /* Ce que tout le monde a le droit de voir */
-function pub(g){const s={v:g.v,at:g.at,code:g.code,phase:g.phase,set:g.set,round:g.round,total:g.queue.length,king:king(g)?.id,cast:g.cast||[],team:g.team,
+function pub(g){const s={v:g.v,at:g.at,code:g.code,phase:g.phase,set:g.set,round:g.round,total:g.queue.length,king:king(g)?.id,cast:g.cast||[],team:g.team,lead:g.lead,
  players:g.players.map(({id,name,av,score,ph})=>({id,name,av,score,ph}))};
  if(g.phase==="write")s.ecrit=Object.keys(g.ecrits).map(Number);
- if(g.phase==="rank")s.order=g.order;
+ if(g.phase==="rank")s.places=g.order.length; // le classement reste secret tant que le roi ne l'a pas montré
  if(g.phase==="vote"||g.phase==="reveal"){s.order=g.order;s.options=g.options;s.voted=Object.keys(g.votes).map(Number)}
  if(g.phase==="reveal"){s.theme=g.theme;s.votes=g.votes;s.gains=g.gains}return s}
 /* Ce que seul ce joueur a le droit de voir */
-const priv=(g,p)=>({v:g.v,id:p.id,...(king(g)?.id===p.id&&["choose","rank"].includes(g.phase)?{themes:g.themes,theme:g.theme}:{})});
+const priv=(g,p)=>({v:g.v,id:p.id,...(king(g)?.id===p.id&&["choose","rank"].includes(g.phase)?{themes:g.themes,theme:g.theme,order:g.order}:{})});
 
 /* ---------- Réseau : mini-client MQTT sur WebSocket ---------- */
 const BROKERS={A:"wss://broker.emqx.io:8084/mqtt",B:"wss://broker.hivemq.com:8884/mqtt",C:"wss://test.mosquitto.org:8081/mqtt"};
@@ -234,7 +238,7 @@ let G=null,S=null,Me=null,net=null,ME=load("qt-me")||{},pend=null,hostUp=true,er
 let nudge=()=>{},draft={name:ME.name||"",code:""},order=[],oround="",kicking=false,renom=false,choix=false,timer;
 if(!ME.v3){ME.v3=1;ME.pic=ME.ph=""} // anciens avatars découpés
 if(!ME.sec){ME.sec=rid(16);save("qt-me",ME)}
-const base=()=>"kinglord/v3/"+room;
+const base=()=>"kinglord/v4/"+room;
 let run=0; // annule une connexion abandonnée
 const bar=t=>{$("#net").textContent=t};
 function status(){bar(!net?"":!net.up?"Connexion perdue, on se reconnecte…":who==="guest"&&!hostUp?"L'owner est déconnecté : il doit rouvrir la page sur son téléphone.":"")}
@@ -305,7 +309,7 @@ home(){const r=who?null:load("qt-host"),connu=ME.name&&ME.pic&&!renom,fresh=g=>g
  ${connu?btn("renom","Changer de prénom","txt"):""}${lienInstalle()}</div>`}${RULES}`},
 wait(){return `${SCENE}<div class="col mid"><h2>Connexion…</h2><p>${who==="guest"?"On cherche la partie "+esc(ME.code)+".":"On prépare ta partie."}</p>${btn("menu","Annuler","txt")}</div>`},
 lobby(){const boss=who!=="guest";
- if(boss&&choix)return `${top("Nouveau salon")}<div class="col"><h2>Quelle ambiance ?</h2><p>Choisis un ou plusieurs grands thèmes. Les questions de la partie viendront de là.</p></div>${ambiances()}${nbQ()}${btn("choisi",S.set.packs.length?"Ouvrir le salon":"Choisis au moins un grand thème","go push","",S.set.packs.length?"":"disabled")}`;
+ if(boss&&choix)return `${top("Nouveau salon")}<div class="col"><h2>Quelle ambiance ?</h2><p>Choisis un grand thème. Toutes les questions de la partie viendront de là.</p></div>${ambiances()}${nbQ()}${btn("choisi",S.set.packs.length?"Ouvrir le salon":"Choisis un grand thème","go push","",S.set.packs.length?"":"disabled")}`;
  const n=S.players.length,few=n<3,no=!S.set.packs.length;
  return `${top(pl(n,"joueur"))}
  ${invCard()}
@@ -315,7 +319,7 @@ lobby(){const boss=who!=="guest";
  <div class="col"><h3>Ambiance</h3><p>${S.set.packs.map(k=>PACKS[k]?.n).filter(Boolean).join(", ")||"Aucune"}</p>${S.set.packs.includes("perso")&&!boss?`<p>Vous écrirez chacun ${pl(S.set.nq,"question")} au début de la partie.</p>`:""}${boss?nbQ():""}${boss?btn("ambiance","Changer l'ambiance"):""}</div>
  ${boss?`<div class="col"><h3>Points</h3><div class="row">${[["duel","Chacun pour soi"],["coop","Tous ensemble"]].map(([k,l])=>btn("mode",l,"chip"+(S.set.mode===k?" sel":""),k,`aria-pressed="${S.set.mode===k}"`)).join("")}</div></div>
  <div class="col"><h3>Chacun est roi</h3><div class="row">${[1,2,3].map(k=>btn("turns",k+" fois","chip"+(S.set.turns===k?" sel":""),k,`aria-pressed="${S.set.turns===k}"`)).join("")}</div></div>`:""}
- ${boss?btn("start",few?"Il faut au moins 3 joueurs":no?"Choisis au moins un grand thème":"Lancer la partie","go","",few||no?"disabled":""):'<p class="mid"><b>L\'owner lance la partie quand tout le monde est là.</b></p>'}`},
+ ${boss?btn("start",few?"Il faut au moins 3 joueurs":no?"Choisis un grand thème":"Lancer la partie","go","",few||no?"disabled":""):'<p class="mid"><b>L\'owner lance la partie quand tout le monde est là.</b></p>'}`},
 write(){const n=S.set.nq,moi=S.ecrit.includes(Me.id);
  if(moi||pend)return `${top("Créez vos questions")}<div class="col"><h2>C'est envoyé !</h2><p>La partie commence dès que tout le monde a fini.</p></div><ol class="slots">${S.players.map(p=>`<li>${av(p)}<span>${esc(p.name)}</span>${S.ecrit.includes(p.id)?"Prêt":"Écrit encore"}</li>`).join("")}</ol>${who==="host"?btn("gowrite","Commencer sans attendre","txt"):""}`;
  return `${top("Créez vos questions")}<div class="col"><h2>${n>1?`Écris tes ${n} questions`:"Écris ta question"}</h2><p>Elles seront mélangées et pourront tomber pendant la partie. Commence par « Qui », par exemple : Qui se perdrait dans un ascenseur ?</p></div>
@@ -323,14 +327,14 @@ write(){const n=S.set.nq,moi=S.ecrit.includes(Me.id);
 choose(){const k=pers(S.king),mine=Me.id===S.king;
  if(!mine||!Me.themes)return waitK(k,"choisit un thème en secret.");
  return `${head()}<h2>À toi de régner, ${esc(k.name)}</h2><p>Choisis un thème et garde-le pour toi.</p><div class="col">${Me.themes.map(t=>btn("pick",esc(t),"opt",t)).join("")}</div>${btn("reroll","Piocher trois autres thèmes","txt")}`},
-rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.cast.includes(Me.id))return waitK(k,"est en train de vous classer.");const n=myNum();
-  return `${head()}<div class="num max ${n?"on":""}" role="status">${av(k)}<p>${esc(k.name)+(n?" te donne le numéro":" réfléchit à ton numéro")}</p><b>${n||"?"}</b><p>${n?(n===1?"Le plus concerné de tous.":n===S.cast.length-1?"Le moins concerné de tous.":"sur "+(S.cast.length-1))+" Montre ton écran aux autres.":S.order.length+" sur "+(S.cast.length-1)+" déjà classés"}</p></div>${who==="host"?btn("skip","Passer son tour","txt"):""}`}
- const key=S.code+S.round+Me.theme;if(oround!==key){oround=key;order=[...(S.order||[])]}
+rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.cast.includes(Me.id))return waitK(k,"est en train de vous classer.");
+  return `${head()}<div class="col mid" style="margin:auto 0">${av2(k)}<h2>${esc(k.name)} est en train de vous classer.</h2><p>${S.places||0} sur ${S.cast.length-1} déjà classés. Vous verrez vos places quand ${esc(k.name)} les montrera.</p></div>${who==="host"?btn("skip","Passer son tour","txt"):""}`}
+ const key=S.code+S.round+Me.theme;if(oround!==key){oround=key;order=[...(Me.order||[])]}
  const c=S.cast.filter(i=>i!==S.king);order=order.filter(i=>c.includes(i));const left=c.filter(i=>!order.includes(i));
  return `${head()}<div class="card"><h3>${esc(Me.theme)}</h3><p>Touche les joueurs dans l'ordre, du plus au moins.</p></div>
  ${left.length?`<div class="people">${left.map(i=>`<button class="who" data-a="put" data-x="${i}">${av(pers(i))}${esc(pers(i).name)}</button>`).join("")}</div>`:""}
  <ol class="slots">${c.map((_,i)=>{const p=order[i];return p?`<li style="padding:0"><button data-a="unput" data-x="${p}" aria-label="Retirer ${esc(pers(p).name)}"><b>${i+1}</b>${av(pers(p))}<span>${esc(pers(p).name)}</span></button></li>`:`<li class="void"><b>${i+1}</b><span>${i?i===c.length-1?"Le moins":"":"Le plus"}</span></li>`}).join("")}</ol>
- ${btn("rank",left.length?"Encore "+left.length+" à placer":"Montrer le classement","go","",left.length||pend?"disabled":"")}`},
+ ${btn("rank",left.length?"Encore "+left.length+" à placer":"Montrer le classement aux joueurs","go","",left.length||pend?"disabled":"")}`},
 vote(){const k=pers(S.king),mine=Me.id===S.king,done=S.voted.includes(Me.id)||!!pend,inn=S.cast.includes(Me.id),need=S.cast.length-1;
  return `${head()}${!mine&&myNum()?`<div class="num on"><p>Tu es numéro</p><b>${myNum()}</b></div>`:""}${roiBox(k,"Le classement de "+esc(k.name))}${podium(S.order)}
  ${mine?"<p><b>Garde ton air innocent. Pas un mot, pas un sourire.</b></p>"+`<ol class="slots">${S.order.map(i=>`<li>${av(pers(i))}<span>${esc(pers(i).name)}</span>${S.voted.includes(i)?"A voté":"Réfléchit"}</li>`).join("")}</ol>`:!inn?"<p><b>Tu joues dès la prochaine manche.</b></p>":done?"<p><b>C'est voté.</b></p>":"<p><b>Quel était le thème ? Un seul vote.</b></p>"}
@@ -343,7 +347,7 @@ reveal(){const k=pers(S.king),ok=S.options.indexOf(S.theme),hit=Object.values(S.
  <div class="col">${S.options.map((o,i)=>{const v=Object.keys(S.votes).filter(x=>S.votes[x]===i).map(x=>esc(pers(+x).name));return v.length||i===ok?`<div class="opt ${i===ok?"ok":"no"}" style="border-radius:16px;padding:12px 18px">${esc(o)}<small>${v.join(", ")||"Aucun vote"}</small></div>`:""}).join("")}</div>
  ${S.set.mode==="duel"?scores():`<p><b>Score de la table : ${S.team.ok} sur ${S.team.tot}</b></p>`}
  ${who==="guest"?"<p>L'owner passe à la suite.</p>":btn("next",last?"Voir le résultat":"Manche suivante","go")}`},
-end(){const duel=S.set.mode==="duel",s=[...S.players].sort((a,b)=>b.score-a.score),r=S.team.tot?S.team.ok/S.team.tot:0,b=s.filter(p=>p.score===s[0]?.score);
+end(){const duel=S.set.mode==="duel",s=[...S.players].sort(parScore),r=S.team.tot?S.team.ok/S.team.tot:0,b=s.filter(p=>p.score===s[0]?.score);
  return `${top("Partie terminée")}${duel?`<h2>${b.length>1?"Égalité : "+b.map(p=>esc(p.name)).join(" et "):esc(s[0]?.name)+" monte sur le trône"}</h2>${podium(s.map(p=>p.id),b.length<2)}${scores()}`
  :`<div class="mid col">${av2(S.players[0]||{av:0})}<h2>${S.team.ok} sur ${S.team.tot}</h2><p>${r>=.8?"Vous vous connaissez beaucoup trop bien.":r>=.5?"Belle bande de potes, avec quelques zones d'ombre.":r>=.25?"Il va falloir se parler un peu plus.":"Vous êtes sûrs de vous être déjà rencontrés ?"}</p></div>`}
  ${who==="guest"?"<p>L'owner peut relancer une partie.</p>":btn("lobby","Rejouer","go push")}${lienInstalle()}`}};
@@ -354,6 +358,7 @@ const nbQ=()=>S.set.packs.includes("perso")?`<div class="col"><h3>Questions à �
 let invite=null;const installe=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const lienInstalle=()=>inClaude||installe()?"":btn("installe","Installer King Lord sur mon téléphone","txt");
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});addEventListener("appinstalled",()=>{invite=null;render()});
+const parScore=(a,b)=>b.score-a.score||(b.id===S.lead)-(a.id===S.lead);
 const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
 const av2=n=>`<div style="width:min(190px,50vw)">${av(n)}</div>`;
 const head=()=>top(`${amK()?`<svg viewBox="18 -6 64 34" aria-label="Tu es roi">${CROWN}</svg>`:""}Manche ${S.round+1} sur ${S.total}`);
@@ -362,7 +367,7 @@ const myNum=()=>(S.order||[]).indexOf(Me.id)+1;
 const qrOf=()=>{const url=location.href.split("#")[0]+"#"+S.code;if(/^http/.test(location.protocol))try{const q=qrcode(0,"M");q.addData(url);q.make();return `<div class="qr" role="img" aria-label="QR code pour rejoindre">${q.createSvgTag({cellSize:4,margin:12,scalable:true})}</div>`}catch{}return ""};
 const invCard=()=>{const q=qrOf();return `<div class="card mid"><p>Scannez pour rejoindre, ou entrez le code</p>${q}<div class="code">${esc(S.code)}</div>${q?btn("copy","Copier le lien","chip"):""}</div>`};
 const waitK=(k,t)=>`${head()}<div class="col mid" style="margin:auto 0">${av2(k)}<h2>${esc(k.name)} ${t}</h2>${S.cast.includes(Me.id)?"":"<p>Tu joues dès la prochaine manche.</p>"}</div>${who==="host"?btn("skip","Passer son tour","txt"):""}`;
-function scores(){return `<ol class="slots">${[...S.players].sort((a,b)=>b.score-a.score).map(p=>{const g=S.phase==="reveal"&&S.gains[p.id];return `<li class="${p.id===Me.id?"me":""}">${av(p)}<span>${esc(p.name)}</span>${g?`<span style="flex:none">+${esc(g)}</span>`:""}<b style="width:auto">${esc(p.score)}</b></li>`}).join("")}</ol>`}
+function scores(){return `<ol class="slots">${[...S.players].sort(parScore).map(p=>{const g=S.phase==="reveal"&&S.gains[p.id];return `<li class="${p.id===Me.id?"me":""}">${av(p)}<span>${esc(p.name)}</span>${g?`<span style="flex:none">+${esc(g)}</span>`:""}<b style="width:auto">${esc(p.score)}</b></li>`}).join("")}</ol>`}
 
 let lastKey="";
 function render(){
@@ -430,7 +435,7 @@ const A={
  bye(){asking=false;if(who==="host"){const b=base();for(const p of G.players){tx(b+"/p/"+p.sec,"",true);if(p.ph)tx(b+"/a/"+p.ph,"",true)}tx(b+"/state","",true);tx(b+"/host","",true);save("qt-host",null)}
   else if(net)tx(base()+"/in",JSON.stringify({t:"leave",sec:ME.sec}));quit()},
  copy(x,e){const u=location.href.split("#")[0]+"#"+S.code;navigator.clipboard?.writeText(u).then(()=>e.textContent="Lien copié",()=>e.textContent="Copie impossible")},
- pack(k){const s=G.set;s.packs=s.packs.includes(k)?s.packs.filter(p=>p!==k):[...s.packs,k];ME.packs=s.packs;save("qt-me",ME);commit()},choisi(){choix=false;render()},ambiance(){choix=true;render()},scan(){scanne()},
+ pack(k){const s=G.set;s.packs=[k];ME.packs=s.packs;save("qt-me",ME);commit()},choisi(){choix=false;render()},ambiance(){choix=true;render()},scan(){scanne()},
  async installe(){if(invite){const i=invite;invite=null;i.prompt();return}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
   overlay(`<div class="top"><span>Installer</span>${btn("stay","Retour")}</div><div class="col mid"><img src="icones/king-lord-192.png" alt="" width="120" height="120" style="border-radius:26px;margin:auto"><h2>King Lord sur ton écran d'accueil</h2></div><div class="card"><ol class="how">${ios?"<li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager, le carré avec une flèche vers le haut.</li><li>Choisis « Sur l'écran d'accueil », puis « Ajouter ».</li>":"<li>Ouvre cette page dans Chrome.</li><li>Touche les trois petits points, en haut à droite.</li><li>Choisis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>"}</ol></div>${ios?"<p>Sur iPhone, l'appli garde sa propre mémoire : tu y referas ton avatar une seule fois.</p>":""}`)},
