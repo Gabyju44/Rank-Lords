@@ -1,6 +1,7 @@
 /* Mesure un visage sur une photo, sur le téléphone : rien n'est envoyé. */
 import{FaceLandmarker,ImageSegmenter,FilesetResolver}from"./lib/vision_bundle.mjs";
 import{N,PTS}from"./buste.js";
+import{score}from"./appris.js";
 const ici=f=>new URL("./lib/"+f,import.meta.url).href,TAU=Math.PI*2,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 let outils;
 const allure=async()=>{const G=await import("./lib/genre.mjs");await G.tf.setBackend("cpu");await G.tf.ready();await G.nets.ageGenderNet.loadFromUri(new URL("./lib",import.meta.url).href);return G};
@@ -36,7 +37,7 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  const X=x=>S/2+x*K,Y=y=>S*.42-y*K,H=(x,y)=>{const i=Math.round(X(x)/S*mw),j=Math.round(Y(y)/S*mh);return i<0||j<0||i>=mw||j>=mh?0:mask[j*mw+i]};
  // le point est-il dans la photo d'origine ?
  const dans=(x,y)=>{const lx=(x+cx)*u,ly=-y*u,ox=o[0]+lx*co-ly*si,oy=o[1]+lx*si+ly*co;return ox>=0&&oy>=0&&ox<W&&oy<Hh};
- const C=(x,y)=>{const i=(Math.round(Y(y))*S+Math.round(X(x)))*4;return[px[i],px[i+1],px[i+2]]};
+ const au=v=>Math.max(0,Math.min(S-1,Math.round(v))),C=(x,y)=>{const i=(au(Y(y))*S+au(X(x)))*4;return[px[i],px[i+1],px[i+2]]};
  const zone=(x,y,r,t=()=>true)=>{const l=[];for(let i=-r;i<=r;i+=r/6)for(let j=-r;j<=r;j+=r/6)if(dans(x+i,y+j)&&t(x+i,y+j))l.push(C(x+i,y+j));return l};
  const nu=(x,y)=>H(x,y)<.2;
  // photo sous-exposée : on se cale sur ses zones les plus claires, jamais sur la peau
@@ -46,9 +47,15 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  // photo sombre dans son ensemble : le plus clair entre les yeux et les dents sert de blanc
  const ga=Math.max(cl(205/clair,1,1.3),clair<205?cl(180/Math.max(Lo,lum(median(de.slice(0,20))||[0,0,0])),1,1.4):1),wb=bo.map(v=>mix(1,cl(Lo/max1(v),.8,1.25),.3)),cor=v=>{const w=v.map((q,i)=>q*wb[i]),k=ga*lum(v)/max1(lum(w));return w.map(q=>cl(q*k,0,250))};
  // peau : joues et front, sans les reflets ni les ombres
- let sk=[...zone(...L(50),.14,nu),...zone(...L(280),.14,nu),...zone(...L(151),.12,nu),...zone(...L(4),.06)];sk.sort((a,b)=>lum(a)-lum(b));const skin=median(sk.slice(sk.length*.25,sk.length*.75))||[200,150,120],Ls=lum(skin);
+ let sk=[...zone(...L(50),.14,nu),...zone(...L(280),.14,nu),...zone(...L(151),.12,nu),...zone(...L(4),.06)];sk.sort((a,b)=>lum(a)-lum(b));const skin=median(sk.slice(sk.length*.4,sk.length*.88))||[200,150,120],Ls=lum(skin);
  // peau prise pour des cheveux (joue dans l'ombre, tempe) : on l'enlève
  for(let j=0;j<mh;j++)for(let i=0;i<mw;i++){const k=j*mw+i;if(mask[k]>.5){const v=pix(i,j),t=Ls/max1(lum(v));if(t<1.45&&Math.hypot(...v.map((q,n)=>q*t-skin[n]))<Ls*.09&&brut[k]<.9)mask[k]=0}}
+ const G1=new Float32Array(S*S);for(let i=0;i<S*S;i++)G1[i]=.3*px[i*4]+.59*px[i*4+1]+.11*px[i*4+2];
+ // description du tour des yeux (sens des contours, case par case) et du bas du visage (teinte et grain) : lue par les petits détecteurs appris
+ const yeux=()=>{const nx=14,ny=6,c=.15,v=new Float32Array(nx*ny*8),oy=(L(33)[1]+L(263)[1]+L(133)[1]+L(362)[1])/4,p=1/K;for(let y=oy-.5+p/2;y<oy+.4;y+=p)for(let x=-1.05+p/2;x<1.05;x+=p){const k=au(Y(y))*S+au(X(x));if(k<S||k>=S*S-S-1)continue;const gx=G1[k+1]-G1[k-1],gy=G1[k+S]-G1[k-S],m=Math.sqrt(Math.hypot(gx,gy)),a=((Math.atan2(gy,gx)/Math.PI+1)%1)*8,b=Math.floor(a)%8,f=a-Math.floor(a),q=(Math.min(ny-1,Math.floor((y-oy+.5)/c))*nx+Math.min(nx-1,Math.floor((x+1.05)/c)))*8;v[q+b]+=m*(1-f);v[q+(b+1)%8]+=m*f}
+  let n=0;for(const q of v)n+=q*q;n=Math.sqrt(n/v.length)||1;return Array.from(v,q=>q/n)};
+ const bas3=()=>{const nx=10,ny=8,y0=L(2)[1],y1=L(152)[1]-.25,v=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let n=0,a=0,b=0,c=0,e=0;for(let v=.1;v<1;v+=.2)for(let u=.1;u<1;u+=.2){const x=-1+(i+u)/nx*2,y=mix(y0,y1,(j+v)/ny),q=C(x,y),l=lum(q),k=Math.max(S,Math.min(S*S-S-1,au(Y(y))*S+au(X(x))));n++;a+=l;b+=q[0]-q[1];c+=q[1]-q[2];e+=Math.abs(G1[k+1]-G1[k-1])+Math.abs(G1[k+S]-G1[k-S])}v.push(Math.min(2,a/n/Ls),b/n/Ls,c/n/Ls,Math.min(1,e/n/Ls))}return v};
+ const fy=yeux(),fb=bas3();const pl_=score("lun",fy),ps_=score("sol",fy),pb_=score("bar",fb); // lunettes, verres foncés, barbe : plus c'est grand, plus c'est sûr
  // cheveux : silhouette et ligne d'implantation, direction par direction
  const chin=-L(152)[1],out=[],line=[];let hp=[];
  for(let i=0;i<N;i++){const t=i/N*TAU,cs=Math.cos(t),sn=Math.sin(t);let far=0,near=0,gap=0,edge=false;for(let r=.3;r<2.9;r+=.03){const x=cs*r,y=sn*r;if(!dans(x,y)){edge=r>.8;break}if(H(x,y)>.5){if(!near)near=r;far=r;gap=0}else if(near&&(gap+=.03)>.24)break}
@@ -57,7 +64,7 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  // quelques cheveux mal vus sur les côtés : on relie, sinon il reste une houppette
  if(out.filter((v,i)=>v>0&&Math.sin(i/N*TAU)>.3).length>N*.13)out.forEach((v,i)=>{if(!v&&Math.sin(i/N*TAU)>-.02){out[i]=1.1;line[i]=.98}});
  const lisse=(v,k=2)=>v.map((_,i)=>{let s=0,n=0;for(let d=-k;d<=k;d++){const w=k+1-Math.abs(d);s+=v[(i+d+N)%N]*w;n+=w}return s/n});
- const haut=out.filter((v,i)=>v>0&&Math.sin(i/N*TAU)>.3).length,tot=out.filter((_,i)=>Math.sin(i/N*TAU)>.3).length,chauve=haut<tot*.35;
+ const haut=out.filter((v,i)=>v>0&&Math.sin(i/N*TAU)>.3).length,tot=out.filter((_,i)=>Math.sin(i/N*TAU)>.3).length;let chauve=haut<tot*.35;
  // cheveux longs : largeur de chaque côté, sous les oreilles
  let long=null;const bas=[0,0];for(const[k,s]of[[0,1],[1,-1]])for(let y=-.6;y>-2.5;y-=.05){let n=0;for(let x=.45;x<1.9;x+=.05)n+=H(s*x,y)>.5;if(n>2)bas[k]=y;else if(y<bas[k]-.25)break}
  const bot=Math.min(...bas);if(!chauve&&(Math.max(...bas)<-1||genre>0&&bot<-1.5)){const w=[0,1].map(k=>Array.from({length:14},(_,i)=>{const y=-.05-(i/13)*(-.05-bot),s=k?-1:1;let m=0;for(let x=.4;x<2;x+=.04)if(H(s*x,y)>.5)m=x;return m||(bas[k]>-1?.55:.85)}));long={w:w.map(v=>v.map((_,i)=>cl((v[Math.max(0,i-1)]+v[i]*2+v[Math.min(13,i+1)])/4,.55,1.7))),bot:cl(bot,-2.4,-1.1)}}
@@ -66,15 +73,32 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  hp.sort((a,b)=>lum(a)-lum(b));const br=[...zone(...L(105),.06),...zone(...L(334),.06)].sort((a,b)=>lum(a)-lum(b)),brow=median(br.slice(0,br.length*.4))||[60,40,30];
  // coupe très courte : la peau se voit entre les cheveux, on ne garde que le plus foncé
  if(hp.length<200){hp=[];for(let x=-1.6;x<=1.6;x+=.03)for(let y=-.1;y<=1.8;y+=.03)if(dans(x,y)&&H(x,y)>.6)hp.push(C(x,y));hp.sort((a,b)=>lum(a)-lum(b));hp=hp.slice(0,hp.length*.55)}
- const hair=(hp.length>25&&median(hp.slice(hp.length*.1,hp.length*.65)))||brow;
+ // chapeau, bonnet, voile : au-dessus du front, c'est la personne, mais ni des cheveux ni de la peau
+ let coiffe=null;{const Pe=(x,y)=>{const i=Math.floor(X(x)/S*pe.w),j=Math.floor(Y(y)/S*pe.h);return i<0||j<0||i>=pe.w||j>=pe.h?0:pe.d[j*pe.w+i]},tissu=(x,y)=>dans(x,y)&&Pe(x,y)>.6&&H(x,y)<.4&&brut[au(Y(y)/S*mh)*mw+au(X(x)/S*mw)]<.45;
+  const pc=[];let n=0;for(let t=40;t<=140;t+=5)for(let r=1.03;r<1.32;r+=.04){const x=Math.cos(t/180*Math.PI)*r,y=Math.sin(t/180*Math.PI)*r;if(!dans(x,y))continue;n++;if(tissu(x,y))pc.push(C(x,y))}
+  const ct=pc.length>n*.5&&n>60&&median(pc),ec=(a,b)=>{const k=lum(b)/max1(lum(a));return Math.hypot(...a.map((q,i)=>q*Math.max(.75,Math.min(1.35,k))-b[i]))/max1(lum(b))};
+  if(ct&&ec(ct,skin)>.2){let bas=.62;for(let y=1.15;y>.25;y-=.03){const l=[-.2,-.1,0,.1,.2].filter(x=>ec(C(x,y),ct)<ec(C(x,y),skin)).length;if(l<3){bas=y+.03;break}bas=y}
+   let haut=1.2;for(let y=1.2;y<2.4;y+=.04)if([-.25,0,.25].some(x=>tissu(x,y)))haut=y;else break;
+   // largeur du tissu à une hauteur : un chapeau a des bords larges puis une calotte étroite, un turban reste large
+   const la=y=>{let t=0;for(const s of[-1,1]){let m=.6;for(let x=.6;x<2.1;x+=.05)if(tissu(s*x,y)||tissu(s*x,y+.04))m=x;t+=m/2}return t},bord=Math.max(...[-.1,-.02,.06,.14,.22].map(d=>la(bas+d))),mil=la(Math.min(bas+.62,haut-.12));
+   coiffe={t:bord>1.36&&mil<bord*.8?"chapeau":mil>1.12&&haut>1.5?"turban":"bonnet",col:cor(ct),bas:cl(bas,.3,1),haut:cl(haut,1.15,2.3)}}
+  // sombre et tout près du crâne : ce sont des cheveux très courts que le détecteur a manqués
+  let rasT=null;if(coiffe?.t==="bonnet"&&coiffe.haut<1.5&&lum(ct)<Ls*.62){rasT=ct;coiffe=null;chauve=false;out.forEach((v,i)=>{const a=Math.sin(i/N*TAU);if(a>-.05&&v<1.06){out[i]=1.13;line[i]=Math.min(line[i],a>.3?.92:1)}});hp=Array(220).fill(ct)}
+  // voile, foulard, capuche : du tissu des deux côtés du visage, et au-dessus
+  const vc=[];let co=[0,0],cn=0;for(const k of[0,1])for(let y=-1.1;y<=-.3;y+=.08)for(const x of[1.04,1.14,1.24]){const a=(k?-1:1)*x;if(!dans(a,y))continue;cn++;if(tissu(a,y)&&ec(C(a,y),skin)>.14){co[k]++;vc.push(C(a,y))}}
+  let ha=0,hn=0;for(let t=50;t<=130;t+=8)for(let r=1.1;r<1.5;r+=.08){const x=Math.cos(t/180*Math.PI)*r,y=Math.sin(t/180*Math.PI)*r;if(dans(x,y)){hn++;ha+=tissu(x,y)&&ec(C(x,y),skin)>.2}}
+  if(cn>30&&Math.min(...co)>cn*.25&&co[0]+co[1]>cn*.62&&ha>hn*.3)coiffe={t:"voile",col:cor(median(vc)),bas:coiffe?Math.min(coiffe.bas,.8):.72,haut:1.3}}
+ const hair=(hp.length>25&&median(hp.slice(hp.length*.15,hp.length*.75)))||brow;
  const gros=lisse(out,3).filter((_,i)=>Math.sin(i/N*TAU)>.2).reduce((a,b)=>a+b,0)/tot;
  // barbe : menton et mâchoire nettement plus sombres que les joues
  const ba=[...zone(...L(18).map((v,i)=>v-(i?.05:0)),.05),...zone(...L(199),.08),...zone(...L(204),.07),...zone(...L(424),.07),...zone(...L(170),.06),...zone(...L(395),.06)],Lb=lum(median(ba)||skin),mo=lum(median([...zone(...L(164),.05),...zone(...L(92),.04),...zone(...L(322),.04)])||skin);
- const cj=lum(median([...zone(...L(172),.06),...zone(...L(397),.06),...zone(...L(170),.06),...zone(...L(395),.06)])||skin),poil=v=>cl((.7-v/Ls)*4),beard=Math.min(poil(cj),poil(Lb)+.2),me=(()=>{const l=[];for(let x=-.1;x<=.1;x+=.025)for(let y=.08;y<=.2;y+=.02)l.push(lum(C(L(152)[0]+x,L(152)[1]+y)));return med(l)/Ls})(),bouc=Math.max(cl((.76-Lb/Ls)*4),cl((.77-me)*12)),mous=poil(mo);
+ const cj=lum(median([...zone(...L(172),.06),...zone(...L(397),.06),...zone(...L(170),.06),...zone(...L(395),.06)])||skin),poil=v=>cl((.7-v/Ls)*4);let beard=Math.min(poil(cj),poil(Lb)+.2),me=(()=>{const l=[];for(let x=-.1;x<=.1;x+=.025)for(let y=.08;y<=.2;y+=.02)if(dans(L(152)[0]+x,L(152)[1]+y))l.push(lum(C(L(152)[0]+x,L(152)[1]+y)));return l.length>9?med(l)/Ls:1})(),bouc=Math.max(cl((.76-Lb/Ls)*4),cl((.77-me)*12)),mous=poil(mo);
+ // le détecteur appris tranche : une ombre n'est pas une barbe, et une barbe claire en est une
+ if(pb_<.3)beard=bouc=mous=0;else if(Math.max(beard,bouc,mous)<.45){const a=cj/Ls,b=me,c=mo/Ls+.06,n=Math.min(a,b,c),q=n<.7?cl(.42+pb_*.12,.42,.75):.33; // peu foncé : barbe de quelques jours
+  if(n===c)mous=q;else if(n===b)bouc=q;else beard=q;if(pb_>2)beard=Math.max(beard,q)}
  const fonce=(z,k=.45)=>median(z.sort((a,b)=>lum(a)-lum(b)).slice(0,Math.ceil(z.length*k)));
  const pl=[mous>.3&&fonce([...zone(...L(164),.05),...zone(...L(92),.04),...zone(...L(322),.04)]),bouc>.3&&fonce(zone(L(152)[0],L(152)[1]+.12,.07)),beard>.5&&fonce([...zone(...L(170),.06),...zone(...L(395),.06)])].filter(Boolean);
  // lunettes : on cherche la monture (taille, forme, hauteur) dont le contour suit le mieux un trait fin autour des deux yeux
- const G1=new Float32Array(S*S);for(let i=0;i<S*S;i++)G1[i]=.3*px[i*4]+.59*px[i*4+1]+.11*px[i*4+2];
  const gl=(x,y)=>{const a=S/2+x*K-.5,b=S*.42-y*K-.5,i=Math.floor(a),j=Math.floor(b);if(i<0||j<0||i>=S-1||j>=S-1)return 128;const f=a-i,g=b-j,k=j*S+i;return(G1[k]*(1-f)+G1[k+1]*f)*(1-g)+(G1[k+S]*(1-f)+G1[k+S+1]*f)*g};
  const oe=[0,1].map(k=>[(L(k?263:33)[0]+L(k?362:133)[0])/2,(L(k?374:145)[1]+L(k?386:159)[1])/2]),
   // trait sombre (+) ou clair (-) à cet endroit, dans la direction donnée
@@ -88,15 +112,15 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  const on=(()=>{const T=6,pas=8,cel=[];for(let j=T+2;j<S-T-2;j+=pas)for(let i=T+2;i<S-T-2;i+=pas){const x=(i-S/2)/K,y=(S*.42-j)/K;if(H(x,y)<.8||H(x+.08,y)<.8||H(x-.08,y)<.8||!dans(x,y))continue;let a=0,b=0,c=0;for(let v=-T;v<=T;v++)for(let u=-T;u<=T;u++){const k=(j+v)*S+i+u,gx=G1[k+1]-G1[k-1],gy=G1[k+S]-G1[k-S];a+=gx*gx;b+=gy*gy;c+=gx*gy}const n=Math.hypot(a-b,2*c)+1e-6,t=a+b;if(t<1000)continue;cel.push([x,y,(b-a)/n,-2*c/n,n/t])} // angle doublé du sens de la mèche
   let e=0,w=0,co=0;for(const p of cel){let sx=0,sy=0,n=0;for(const q of cel){const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<.38&&d>0){const z=q[4];sx+=q[2]*z;sy+=q[3]*z;n+=z}}if(n<2)continue;const m=Math.hypot(sx,sy);e+=p[4]*(1-m/n);w+=p[4];co+=p[4]}return{o:w?e/w:0,co:cel.length?co/cel.length:0,nb:cel.length}})();
  // onde : grandes vagues ; curl : boucles serrées, où le sens des mèches part de tous les côtés
- const onde=on.nb<60?0:long?cl((on.o-.09)*11):cl((on.o-.22)*2.5,0,.6),curl=on.nb<60?0:cl((on.o-.42)*8)*cl((.5-on.co)*5)*cl((gros-1.2)*4);
- let lunettes=false;if(pont>.1&&lu.n>.05){
+ const onde=on.nb<60?0:long?cl((on.o-.09)*11):cl((on.o-.22)*2.5,0,.6),curl=on.nb<60?0:Math.max(cl((on.o-.42)*8)*cl((.44-on.co)*6)*cl((gros-1.2)*4),long&&on.nb>300?cl((.6-on.co)*8)*cl((on.o-.11)*5):0);
+ let lunettes=false;if(pl_>.2){
   if(lu.A<.3){lu={n:-1};for(const p of[.55,.8,1])for(let A=.3;A<=.46;A+=.025)for(let B=.15;B<=.37;B+=.025)if(B<=A)for(let dy=-.12;dy<=.05;dy+=.03){const e=essai({p,A,B,dx:0,dy});if(e.n>lu.n)lu=e}}
   // épaisseur et couleur de la monture, prises là où le trait est le plus net ; verres foncés = lunettes de soleil
-  const l=[],v=[];for(const k of[0,1]){monture(k,lu,(x,y,nx,ny,c,n)=>{const f=Math.abs(arete(x,y,nx,ny));if(n<.5&&f>.05){const g0=gl(x,y),bo=(gl(x+nx*.08,y+ny*.08)+gl(x-nx*.08,y-ny*.08))/2;let e=0;for(let d=-.07;d<=.07;d+=.007)if((gl(x+nx*d,y+ny*d)-bo)/(g0-bo||1)>.5)e+=.007;l.push([f,e,C(x,y)])}});monture(k,{...lu,A:lu.A*.72,B:lu.B*.72},(x,y,nx,ny,c,n)=>{if(n<-.2)v.push(gl(x,y))})}
+  const l=[],v=[],vc=[];for(const k of[0,1]){monture(k,lu,(x,y,nx,ny,c,n)=>{const f=Math.abs(arete(x,y,nx,ny));if(n<.5&&f>.05){const g0=gl(x,y),bo=(gl(x+nx*.08,y+ny*.08)+gl(x-nx*.08,y-ny*.08))/2;let e=0;for(let d=-.07;d<=.07;d+=.007)if((gl(x+nx*d,y+ny*d)-bo)/(g0-bo||1)>.5)e+=.007;l.push([f,e,C(x,y)])}});monture(k,{...lu,A:lu.A*.72,B:lu.B*.72},(x,y,nx,ny,c,n)=>{if(n<-.2){v.push(gl(x,y));vc.push(C(x,y))}})}
   // le haut se confond souvent avec le sourcil : on recentre sur l'œil sans bouger le bas
   if(lu.dy<-.045){lu.B=Math.min(.34,lu.B-lu.dy-.045);lu.dy=-.045}
   l.sort((a,b)=>b[0]-a[0]);const h=l.slice(0,Math.max(6,l.length>>1)),q=v=>Math.round(v*1e3)/1e3;
-  lunettes={A:q(lu.A),B:q(lu.B),p:lu.p,dx:q(lu.dx),dy:q(lu.dy),e:h.length?cl(med(h.map(x=>x[1])),.02,.085):.03,col:h.length?cor(median(h.map(x=>x[2]).sort((a,b)=>lu.si<0?lum(b)-lum(a):lum(a)-lum(b)).slice(0,Math.ceil(h.length*.4)))):[30,27,32],noir:med(v)/Ls<.38}}
+  lunettes={A:q(lu.A),B:q(lu.B),p:lu.p,dx:q(lu.dx),dy:q(lu.dy),e:h.length?cl(med(h.map(x=>x[1])),.02,.085):.03,col:h.length?cor(median(h.map(x=>x[2]).sort((a,b)=>lu.si<0?lum(b)-lum(a):lum(a)-lum(b)).slice(0,Math.ceil(h.length*.4)))):[30,27,32],noir:med(v)/Ls<(ps_>0?.6:ps_>-.8?.35:0),verre:cor(median(vc)||[20,18,24])}}
  // vêtement, sous le cou
  const vt=[];for(let x=-1.7;x<=1.7;x+=.06)for(let y=-chin-1.35;y<-chin-.65;y+=.06)if(dans(x,y)&&H(x,y)<.2&&Y(y)<S-1){const v=C(x,y);if(Math.hypot(...v.map((q,i)=>q-skin[i]))>38)vt.push(v)}
  const cloth=vt.length>40?cor(median(vt)):null;
@@ -109,7 +133,7 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  const dents=cl((Math.hypot(L(13)[0]-L(14)[0],L(13)[1]-L(14)[1])/Math.hypot(L(61)[0]-L(291)[0],L(61)[1]-L(291)[1])-.07)*7),cp=zone(0,-chin-.42,.13),col=cp.length>8&&Math.hypot(...median(cp).map((q,i)=>q-skin[i]))>60?1:0;
  const D=(a,b)=>Math.hypot(L(a)[0]-L(b)[0],L(a)[1]-L(b)[1]),B=k=>bs?.find(x=>x.categoryName===k)?.score||0,m=(v,d,t,a,z)=>cl(mix(d,v,t),a,z);
  // projecteur rose ou rouge : une peau claire ne peut pas être aussi rouge
- const teint=v=>lum(v)>125?[v[0],Math.max(v[1],v[0]*.7),Math.max(v[2],v[0]*.56)]:v;
+ const teint=v=>[v[0],Math.max(v[1],v[0]*(lum(v)>125?.7:.62)),Math.max(v[2],v[0]*(lum(v)>125?.56:.44))];
  // on garde les écarts de chacun autour d'un visage moyen, sans les caricaturer
- return{pts,age,dents,col,genre:pl.length&&genre<.9?Math.min(genre,-.6):genre,skin:teint(cor(skin)),hair:cor(hair),poil:pl.length?cor(median(pl)):cor(hair),...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,onde,beard,bouc,mous,
+ return{pts,age,dents,col,genre:pl.length&&genre<.9?Math.min(genre,-.6):genre,skin:teint(cor(skin)),hair:cor(hair),poil:pl.length?cor(median(pl)):cor(hair),...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,onde,coiffe,beard,bouc,mous,
   eyeO:cl(((D(159,145)+D(386,374))/2/((D(33,133)+D(362,263))/2)-.16)/.24),browT:cl(ep.reduce((a,b)=>a+b)/4*.55,.03,.09),brow:cor(brow),tour,smile:cl(.3+(B("mouthSmileLeft")+B("mouthSmileRight"))*.5)}}
