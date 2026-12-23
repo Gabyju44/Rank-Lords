@@ -7,8 +7,9 @@ Page statique sans build, servie par GitHub Pages depuis `main` à la racine. To
 - `icones/` et `manifest.webmanifest` : version installable, nommée « King Lord ». Icônes refabriquées par `node tools/icones.js`.
 - Vocabulaire : l'**owner** a créé le salon et règle la partie ; le **roi** est celui qui choisit le thème de la manche. Ne pas mélanger.
 - Un seul grand thème par partie (`set.packs` n'a qu'un élément). Le classement en cours reste dans `priv()` du roi : `pub()` ne donne que le nombre de joueurs placés, jusqu'au clic « Montrer le classement aux joueurs ».
-- Médaille du joueur en tête : `tete()` choisit, `enTete()` affiche, image faite par `node tools/medaille.js`. Seulement en « Chacun pour soi ».
-- Grand thème « Créez vos questions » (`PACKS.perso`) : phase `write` avant la première manche, chacun écrit `set.nq` questions, gardées dans `g.ecrits` et jamais dans `pub()`.
+- Médailles or, argent, bronze : `classe()` range tout le monde sans ex æquo (`g.rang`), `medaille()` affiche, images faites par `node tools/medaille.js`. Seulement en « Chacun pour soi ».
+- Grand thème « Créez vos questions » (`PACKS.perso`) : phase `write` avant la première manche, chacun écrit `set.nq` questions, gardées dans `g.ecrits` et jamais dans `pub()`. Jamais complétées par un autre paquet.
+- L'avatar se crée et se modifie seulement sur l'accueil, pas dans le salon.
 - iPhone : icône `apple-touch-icon.png`, sans transparence. Changer le nom du fichier si l'image change, iOS garde l'ancienne.
 - `avatars/` : personnages de départ et couronne, refabriqués par `node tools/avatars.js`. À relancer si `buste.js` change, car la couronne et les bustes partagent le même cadrage.
 - La couronne va au roi de la manche et à lui seul (`estRoi`), puis au vainqueur final.

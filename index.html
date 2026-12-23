@@ -117,8 +117,8 @@ const PIC={}; // avatars reçus, rangés par identifiant
 const okPic=x=>typeof x==="string"&&x.length<6e4&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
 /* La couronne ne va qu'au roi de la manche ; k la force pour le vainqueur final */
 const estRoi=p=>!!S&&p.id!==undefined&&p.id===S.king&&["choose","rank","vote","reveal"].includes(S.phase);
-const enTete=p=>!!S&&p.id!==undefined&&p.id===S.lead&&S.set.mode==="duel"&&!["lobby","write"].includes(S.phase);
-const av=(p,k=estRoi(p))=>{const x=p.pic||PIC[p.ph];return `<svg viewBox="0 0 100 100" aria-hidden="true" overflow="visible"${k?' class="couronne"':""}><g clip-path="url(#rond)"><image href="${okPic(x)?x:"avatars/"+Math.abs(p.av|0)%12+".jpg"}" width="100" height="100"/></g><circle cx="50" cy="50" r="48" fill="none" stroke="#2b0615" stroke-width="3"/>${k?'<image href="avatars/couronne.webp" width="100" height="100"/>':""}${enTete(p)?'<image class="tete" href="avatars/medaille.webp" x="54" y="59" width="42" height="42"/>':""}</svg>`};
+const medaille=p=>{const i=S&&p.id!==undefined&&p.score>0&&S.set.mode==="duel"&&!["lobby","write"].includes(S.phase)?(S.rang||[]).indexOf(p.id)+1:0;return i<4?i:0};
+const av=(p,k=estRoi(p))=>{const x=p.pic||PIC[p.ph];return `<svg viewBox="0 0 100 100" aria-hidden="true" overflow="visible"${k?' class="couronne"':""}><g clip-path="url(#rond)"><image href="${okPic(x)?x:"avatars/"+Math.abs(p.av|0)%12+".jpg"}" width="100" height="100"/></g><circle cx="50" cy="50" r="48" fill="none" stroke="#2b0615" stroke-width="3"/>${k?'<image href="avatars/couronne.webp" width="100" height="100"/>':""}${medaille(p)?`<image class="tete" href="avatars/medaille-${medaille(p)}.webp" x="54" y="59" width="42" height="42"/>`:""}</svg>`};
 const SCENE=`<div class="scene"><svg viewBox="0 0 400 270" role="img" aria-label="Trois personnages sur un podium, celui du milieu porte une couronne">
 <path d="M200 0 60 270h280z" fill="#a50f40"/><path d="M200 0 130 270h140z" fill="#c4164c"/>
 <g fill="#ffe04d"><path d="M40 40l14 6-6 12zM350 60l12-8 2 14zM96 48l10-4v12zM310 26l12 4-10 8z"/></g><g fill="#3ec6ff"><circle cx="70" cy="22" r="5"/><circle cx="332" cy="94" r="6"/><circle cx="24" cy="110" r="4"/></g>
@@ -133,26 +133,24 @@ const newGame=code=>({code,v:1,at:Date.now(),seq:1,phase:"lobby",players:[],set:
 const P=(g,id)=>g.players.find(p=>p.id===id);
 const king=g=>P(g,g.queue[g.round]);
 const perso=g=>g.set.packs.includes("perso")?Object.values(g.ecrits).flat():[];
-const pool=g=>{const a=[...new Set([...g.set.packs.flatMap(k=>PACKS[k].t),...perso(g)])];return a.length<5?[...new Set([...a,...PACKS.tranquille.t])]:a}; // il faut 5 propositions au vote
+const pool=g=>[...new Set([...g.set.packs.flatMap(k=>PACKS[k].t),...perso(g)])]; // « Créez vos questions » : seulement celles des joueurs, même s'il y en a peu
 const question=t=>{t=clean(t,88);return t.length<4?"":t[0].toUpperCase()+t.slice(1).replace(/\s*([?!])$/,"\u00a0$1").replace(/([^?!.…])$/,"$1\u00a0?")};
 const tousEcrits=g=>g.players.every(p=>g.ecrits[p.id]);
-const cards=(g,n,not=[])=>{const all=pool(g).filter(t=>!not.includes(t));let a=all.filter(t=>!g.used.includes(t));
- if(a.length<n){g.used=[];a=all}
- const own=mix(a.filter(t=>perso(g).includes(t))).slice(0,1);return mix([...own,...mix(a.filter(t=>!own.includes(t))).slice(0,n-own.length)])};
+/* n thèmes au hasard : d'abord ceux jamais joués, puis les autres s'il en manque */
+const cards=(g,n,not=[])=>{const all=pool(g),neuf=t=>!g.used.includes(t)&&!not.includes(t),a=mix(all.filter(neuf));if(a.length<n)a.push(...mix(all.filter(t=>!neuf(t)&&!not.includes(t))),...mix(not));return mix(a.slice(0,n))};
 function addPlayer(g,name,sec,face){
  name=clean(name,16)||"Mystère";let n=name,i=2;while(g.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))n=name+" "+i++;
  const used=g.players.map(p=>p.av);let a=Number.isInteger(face)&&face>=0&&face<12?face:rnd(12);while(used.includes(a)&&used.length<12)a=(a+1)%12;
  const p={id:g.seq++,name:n,sec,av:a,score:0};g.players.push(p);
  if(!["lobby","write","end"].includes(g.phase))g.queue.push(p.id);return p}
 function startRound(g){Object.assign(g,{phase:"choose",cast:g.players.map(p=>p.id),themes:cards(g,3),theme:null,order:[],options:[],votes:{},gains:{}})}
-function start(g){g.players.forEach(p=>p.score=0);g.team={ok:0,tot:0};g.lead=null;const q=mix(g.players.map(p=>p.id));g.queue=Array.from({length:g.set.turns},()=>q).flat();g.round=0;startRound(g)}
+function start(g){g.players.forEach(p=>p.score=0);g.team={ok:0,tot:0};const q=mix(g.players.map(p=>p.id));g.rang=[...q];g.queue=Array.from({length:g.set.turns},()=>q).flat();g.round=0;startRound(g)}
 const voters=g=>g.cast.filter(id=>id!==g.queue[g.round]);
-/* Un seul joueur en tête. Égalité : celui qui l'était déjà garde la place, sinon celui qui était devant avant la manche */
-function tete(g,avant={}){const m=Math.max(0,...g.players.map(p=>p.score)),c=m?g.players.filter(p=>p.score===m):[];if(c.some(p=>p.id===g.lead))return;
- const a=Math.max(...c.map(p=>avant[p.id]||0)),d=c.filter(p=>(avant[p.id]||0)===a);g.lead=d.length===1?d[0].id:null}
-function reveal(g){const avant=Object.fromEntries(g.players.map(p=>[p.id,p.score]));const ok=g.options.indexOf(g.theme),k=king(g);g.gains={};
+/* Ordre de tous les joueurs, sans ex æquo : à égalité de points, celui qui était déjà devant y reste */
+function classe(g){const v=g.rang||[],pos=p=>{const i=v.indexOf(p.id);return i<0?99:i};g.rang=[...g.players].sort((a,b)=>b.score-a.score||pos(a)-pos(b)).map(p=>p.id)}
+function reveal(g){const ok=g.options.indexOf(g.theme),k=king(g);g.gains={};
  for(const id of voters(g)){g.team.tot++;if(g.votes[id]===ok){g.team.ok++;g.gains[id]=2;P(g,id).score+=2;g.gains[k.id]=(g.gains[k.id]||0)+1;k.score++}}
- tete(g,avant);g.phase="reveal"}
+ classe(g);g.phase="reveal"}
 function next(g){if(g.round+1>=g.queue.length)g.phase="end";else{g.round++;startRound(g)}}
 /* pid : joueur qui agit ; boss : c'est l'owner. Renvoie true si l'état change. */
 function act(g,pid,m,boss){const isK=king(g)?.id===pid;
@@ -171,7 +169,7 @@ function act(g,pid,m,boss){const isK=king(g)?.id===pid;
  if(!boss)return false;
  switch(m.t){
  case"start":if(g.phase!=="lobby"||g.players.length<3||!g.set.packs.length)return false;g.ecrits={};if(g.set.packs.includes("perso"))g.phase="write";else start(g);return true;
- case"gowrite":if(g.phase!=="write")return false;start(g);return true;
+ case"gowrite":if(g.phase!=="write"||pool(g).length<3)return false;start(g);return true;
  case"force":if(g.phase!=="vote")return false;reveal(g);return true;
  case"skip":if(!["choose","rank"].includes(g.phase))return false;next(g);return true;
  case"next":if(g.phase!=="reveal")return false;next(g);return true;
@@ -179,7 +177,7 @@ function act(g,pid,m,boss){const isK=king(g)?.id===pid;
  case"kick":return kick(g,m.x)}
  return false}
 function kick(g,id){const p=P(g,id);if(!p)return false;if(who==="host"){tx(base()+"/p/"+p.sec,"",true);if(p.ph)tx(base()+"/a/"+p.ph,"",true)}const live=!["lobby","write","end"].includes(g.phase),wasK=live&&king(g)?.id===id;
- g.players=g.players.filter(x=>x.id!==id);tete(g);if(g.phase==="write"){if(g.players.length<3)g.phase="lobby";else if(tousEcrits(g))start(g)}if(!live)return true;
+ g.players=g.players.filter(x=>x.id!==id);classe(g);if(g.phase==="write"){if(g.players.length<3)g.phase="lobby";else if(tousEcrits(g))start(g)}if(!live)return true;
  g.queue=g.queue.filter((q,i)=>q!==id||i<g.round||(i===g.round&&g.phase==="reveal"));
  g.queue.forEach((q,i)=>{if(q===id)g.queue[i]=g.players[0]?.id});
  if(g.players.length<3){g.phase=g.phase==="reveal"||g.team.tot?"end":"lobby";return true}
@@ -188,14 +186,14 @@ function kick(g,id){const p=P(g,id);if(!p)return false;if(who==="host"){tx(base(
  else if(g.phase==="vote"&&voters(g).every(i=>g.votes[i]!==undefined))reveal(g);
  return true}
 /* Ce que tout le monde a le droit de voir */
-function pub(g){const s={v:g.v,at:g.at,code:g.code,phase:g.phase,set:g.set,round:g.round,total:g.queue.length,king:king(g)?.id,cast:g.cast||[],team:g.team,lead:g.lead,
+function pub(g){const s={v:g.v,at:g.at,code:g.code,phase:g.phase,set:g.set,round:g.round,total:g.queue.length,king:king(g)?.id,cast:g.cast||[],team:g.team,rang:g.rang||[],
  players:g.players.map(({id,name,av,score,ph})=>({id,name,av,score,ph}))};
- if(g.phase==="write")s.ecrit=Object.keys(g.ecrits).map(Number);
+ if(g.phase==="write"){s.ecrit=Object.keys(g.ecrits).map(Number);s.assez=pool(g).length>2}
  if(g.phase==="rank")s.places=g.order.length; // le classement reste secret tant que le roi ne l'a pas montré
  if(g.phase==="vote"||g.phase==="reveal"){s.order=g.order;s.options=g.options;s.voted=Object.keys(g.votes).map(Number)}
  if(g.phase==="reveal"){s.theme=g.theme;s.votes=g.votes;s.gains=g.gains}return s}
 /* Ce que seul ce joueur a le droit de voir */
-const priv=(g,p)=>({v:g.v,id:p.id,...(king(g)?.id===p.id&&["choose","rank"].includes(g.phase)?{themes:g.themes,theme:g.theme,order:g.order}:{})});
+const priv=(g,p)=>({v:g.v,id:p.id,...(king(g)?.id===p.id&&["choose","rank"].includes(g.phase)?{themes:g.themes,theme:g.theme,order:g.order,plus:pool(g).length>3}:{})});
 
 /* ---------- Réseau : mini-client MQTT sur WebSocket ---------- */
 const BROKERS={A:"wss://broker.emqx.io:8084/mqtt",B:"wss://broker.hivemq.com:8884/mqtt",C:"wss://test.mosquitto.org:8081/mqtt"};
@@ -314,19 +312,18 @@ lobby(){const boss=who!=="guest";
  return `${top(pl(n,"joueur"))}
  ${invCard()}
  <div class="people">${S.players.map(p=>kicking&&p.id!==Me.id?`<button class="who" data-a="kick" data-x="${p.id}">${av(p)}Retirer ${esc(p.name)}</button>`:`<div class="who">${av(p)}${esc(p.name)}${p.id===Me.id?" (toi)":""}${p.id===1?"<small>Owner</small>":""}</div>`).join("")}</div>
- ${faceBox()}
  ${who==="host"&&n>1?btn("tkick",kicking?"Terminé":"Retirer un joueur","txt"):""}
  <div class="col"><h3>Ambiance</h3><p>${S.set.packs.map(k=>PACKS[k]?.n).filter(Boolean).join(", ")||"Aucune"}</p>${S.set.packs.includes("perso")&&!boss?`<p>Vous écrirez chacun ${pl(S.set.nq,"question")} au début de la partie.</p>`:""}${boss?nbQ():""}${boss?btn("ambiance","Changer l'ambiance"):""}</div>
  ${boss?`<div class="col"><h3>Points</h3><div class="row">${[["duel","Chacun pour soi"],["coop","Tous ensemble"]].map(([k,l])=>btn("mode",l,"chip"+(S.set.mode===k?" sel":""),k,`aria-pressed="${S.set.mode===k}"`)).join("")}</div></div>
  <div class="col"><h3>Chacun est roi</h3><div class="row">${[1,2,3].map(k=>btn("turns",k+" fois","chip"+(S.set.turns===k?" sel":""),k,`aria-pressed="${S.set.turns===k}"`)).join("")}</div></div>`:""}
  ${boss?btn("start",few?"Il faut au moins 3 joueurs":no?"Choisis un grand thème":"Lancer la partie","go","",few||no?"disabled":""):'<p class="mid"><b>L\'owner lance la partie quand tout le monde est là.</b></p>'}`},
 write(){const n=S.set.nq,moi=S.ecrit.includes(Me.id);
- if(moi||pend)return `${top("Créez vos questions")}<div class="col"><h2>C'est envoyé !</h2><p>La partie commence dès que tout le monde a fini.</p></div><ol class="slots">${S.players.map(p=>`<li>${av(p)}<span>${esc(p.name)}</span>${S.ecrit.includes(p.id)?"Prêt":"Écrit encore"}</li>`).join("")}</ol>${who==="host"?btn("gowrite","Commencer sans attendre","txt"):""}`;
+ if(moi||pend)return `${top("Créez vos questions")}<div class="col"><h2>C'est envoyé !</h2><p>La partie commence dès que tout le monde a fini.</p></div><ol class="slots">${S.players.map(p=>`<li>${av(p)}<span>${esc(p.name)}</span>${S.ecrit.includes(p.id)?"Prêt":"Écrit encore"}</li>`).join("")}</ol>${who==="host"?S.assez?btn("gowrite","Commencer sans attendre","txt"):'<p class="mid">Il faut au moins 3 questions pour commencer.</p>':""}`;
  return `${top("Créez vos questions")}<div class="col"><h2>${n>1?`Écris tes ${n} questions`:"Écris ta question"}</h2><p>Elles seront mélangées et pourront tomber pendant la partie. Commence par « Qui », par exemple : Qui se perdrait dans un ascenseur ?</p></div>
  <form id="fq" class="col">${Array.from({length:n},(_,i)=>`<label>Question ${i+1}<input id="q${i}" placeholder="Qui…" maxlength="88" autocomplete="off" enterkeyhint="${i<n-1?"next":"send"}"></label>`).join("")}${err?`<p role="alert"><b>${esc(err)}</b></p>`:""}<button class="go">${n>1?"Envoyer mes questions":"Envoyer ma question"}</button></form>`},
 choose(){const k=pers(S.king),mine=Me.id===S.king;
  if(!mine||!Me.themes)return waitK(k,"choisit un thème en secret.");
- return `${head()}<h2>À toi de régner, ${esc(k.name)}</h2><p>Choisis un thème et garde-le pour toi.</p><div class="col">${Me.themes.map(t=>btn("pick",esc(t),"opt",t)).join("")}</div>${btn("reroll","Piocher trois autres thèmes","txt")}`},
+ return `${head()}<h2>À toi de régner, ${esc(k.name)}</h2><p>Choisis un thème et garde-le pour toi.</p><div class="col">${Me.themes.map(t=>btn("pick",esc(t),"opt",t)).join("")}</div>${Me.plus?btn("reroll","Piocher d'autres thèmes","txt"):""}`},
 rank(){const k=pers(S.king);if(Me.id!==S.king||!Me.theme){if(Me.id===S.king||!S.cast.includes(Me.id))return waitK(k,"est en train de vous classer.");
   return `${head()}<div class="col mid" style="margin:auto 0">${av2(k)}<h2>${esc(k.name)} est en train de vous classer.</h2><p>${S.places||0} sur ${S.cast.length-1} déjà classés. Vous verrez vos places quand ${esc(k.name)} les montrera.</p></div>${who==="host"?btn("skip","Passer son tour","txt"):""}`}
  const key=S.code+S.round+Me.theme;if(oround!==key){oround=key;order=[...(Me.order||[])]}
@@ -358,7 +355,7 @@ const nbQ=()=>S.set.packs.includes("perso")?`<div class="col"><h3>Questions à �
 let invite=null;const installe=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const lienInstalle=()=>inClaude||installe()?"":btn("installe","Installer King Lord sur mon téléphone","txt");
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});addEventListener("appinstalled",()=>{invite=null;render()});
-const parScore=(a,b)=>b.score-a.score||(b.id===S.lead)-(a.id===S.lead);
+const parScore=(a,b)=>b.score-a.score||(S.rang||[]).indexOf(a.id)-(S.rang||[]).indexOf(b.id);
 const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
 const av2=n=>`<div style="width:min(190px,50vw)">${av(n)}</div>`;
 const head=()=>top(`${amK()?`<svg viewBox="18 -6 64 34" aria-label="Tu es roi">${CROWN}</svg>`:""}Manche ${S.round+1} sur ${S.total}`);

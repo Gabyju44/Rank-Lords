@@ -21,7 +21,7 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **QR code lu dans le jeu** : fenêtre par-dessus la page, caméra arrière, image jamais envoyée.
 - **Nom** : King Lord (avant : Qui trône ?). L'adresse garde Rank-Lords.
 - **Questions des joueurs** : plus d'ajout libre dans le salon ; un grand thème « Créez vos questions », avec 1 à 5 questions par personne choisies par l'owner.
-- **Médaille** 3D sur le joueur en tête ; à égalité, celui qui était déjà premier la garde.
+- **Médailles** 3D or, argent et bronze sur les trois premiers ; à égalité, celui qui était déjà devant le reste.
 - **Classement caché** jusqu'à ce que le roi le montre.
 - **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
