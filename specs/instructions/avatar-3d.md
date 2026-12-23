@@ -25,7 +25,8 @@ La couronne est une image à part, au même cadrage : le roi change à chaque ma
 - [ ] Durée de création correcte sur de vrais téléphones, iPhone compris.
 
 ## Limites connues
-- Homme ou Femme : deviné, donc parfois faux. 15 visages sur 15 justes à l'essai, ce qui est peu. Le joueur peut choisir l'autre bouton.
+- Homme ou Femme : deviné, donc parfois faux. 94 % de justes sur 417 adultes de face (décembre 2026). Le joueur peut choisir l'autre bouton.
+- Peau : une photo à l'ombre donne une peau trop foncée. Rien ne distingue assez sûrement ombre et peau foncée (blanc des yeux, reflets et couleurs essayés) : on n'éclaircit jamais tout seul, le joueur a « Peau plus claire / plus foncée ».
 - Photo sombre : la peau sort plus foncée que dans la réalité.
 - Visage de profil : coiffure approximative.
 - Barbe peu contrastée ou lunettes fines : pas toujours vues.
