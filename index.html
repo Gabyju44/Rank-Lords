@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>King Lord</title>
+<title>Rank Lord</title>
 <meta name="claude:search" content="Jeu d'ambiance en français pour 3 à 12 amis réunis dans la même pièce. À chaque manche, un roi classe les autres joueurs selon un thème secret et la table doit deviner lequel. Chacun peut se faire un avatar à partir d'une photo, et voit son numéro en grand. Se joue chacun sur son téléphone. Fond framboise, personnages colorés sur un podium. Party game, jeu de soirée, jeu de classement et de déduction.">
 <link rel="preload" as="image" href="avatars/couronne.webp">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#c4164c">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="48x48" href="icones/king-lord-48.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="apple-touch-icon" sizes="180x180" href="icones/king-lord-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="King Lord">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="48x48" href="icones/rank-lord-48.png"><link rel="apple-touch-icon" href="apple-touch-icon.png?rank-lord"><link rel="apple-touch-icon" sizes="180x180" href="icones/rank-lord-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rank Lord">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -299,7 +299,7 @@ home(){const r=who?null:load("qt-host"),connu=ME.name&&ME.pic&&!renom,fresh=g=>g
  const h=location.hash.slice(1);if(h&&!draft.code&&/^[A-Za-z0-9]{6}$/.test(h))draft.code=h.toUpperCase();
  const inv=!!draft.code&&draft.code===h.toUpperCase();
  const J=`<div class="col">${inv?"":btn("scan","Scanner un QR code")}<label>Code de la partie${fld("code","Ex. AK7PMX",6,'autocapitalize="characters"')}</label>${btn("join","Rejoindre",inv?"go":"")}</div>`;
- return `${SCENE}<div class="col"><h1>King Lord</h1><p>Le roi vous classe selon un thème secret. À vous de deviner lequel.</p></div>
+ return `${SCENE}<div class="col"><h1>Rank Lord</h1><p>Le roi vous classe selon un thème secret. À vous de deviner lequel.</p></div>
  ${err?`<p role="alert"><b>${esc(err)}</b></p>`:""}
  ${inClaude?`<div class="card"><h3>Chacun joue sur son téléphone</h3><p>Ouvre cette adresse sur chaque téléphone :</p><p><b>gabyju44.github.io/Rank-Lords</b></p></div>`:
  `<div class="col">${fresh(r)?btn("rhost","Reprendre la partie "+esc(r.code)):""}
@@ -353,7 +353,7 @@ const ambiances=()=>`<div class="amb">${Object.entries(PACKS).map(([k,p])=>btn("
 const nbQ=()=>S.set.packs.includes("perso")?`<div class="col"><h3>Questions à écrire par personne</h3><div class="row">${[1,2,3,4,5].map(k=>btn("nq",k,"chip"+(S.set.nq===k?" sel":""),k,`aria-pressed="${S.set.nq===k}"`)).join("")}</div></div>`:"";
 /* Installation sur l'écran d'accueil : proposée d'un lien, jamais imposée, cachée si c'est déjà fait */
 let invite=null;const installe=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-const lienInstalle=()=>inClaude||installe()?"":btn("installe","Installer King Lord sur mon téléphone","txt");
+const lienInstalle=()=>inClaude||installe()?"":btn("installe","Installer Rank Lord sur mon téléphone","txt");
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});addEventListener("appinstalled",()=>{invite=null;render()});
 const parScore=(a,b)=>b.score-a.score||(S.rang||[]).indexOf(a.id)-(S.rang||[]).indexOf(b.id);
 const roiBox=(p,t)=>`<div class="face">${av(p)}<h2>${t}</h2></div>`;
@@ -438,7 +438,7 @@ const A={
  pack(k){const s=G.set;s.packs=[k];ME.packs=s.packs;save("qt-me",ME);commit()},choisi(){choix=false;render()},ambiance(){choix=true;render()},scan(){scanne()},
  async installe(){if(invite){const i=invite;invite=null;i.prompt();return}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
-  overlay(`<div class="top"><span>Installer</span>${btn("stay","Retour")}</div><div class="col mid"><img src="icones/king-lord-192.png" alt="" width="120" height="120" style="border-radius:26px;margin:auto"><h2>King Lord sur ton écran d'accueil</h2></div><div class="card"><ol class="how">${ios?"<li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager, le carré avec une flèche vers le haut.</li><li>Choisis « Sur l'écran d'accueil », puis « Ajouter ».</li>":"<li>Ouvre cette page dans Chrome.</li><li>Touche les trois petits points, en haut à droite.</li><li>Choisis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>"}</ol></div>${ios?"<p>Sur iPhone, l'appli garde sa propre mémoire : tu y referas ton avatar une seule fois.</p>":""}`)},
+  overlay(`<div class="top"><span>Installer</span>${btn("stay","Retour")}</div><div class="col mid"><img src="icones/rank-lord-192.png" alt="" width="120" height="120" style="border-radius:26px;margin:auto"><h2>Rank Lord sur ton écran d'accueil</h2></div><div class="card"><ol class="how">${ios?"<li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager, le carré avec une flèche vers le haut.</li><li>Choisis « Sur l'écran d'accueil », puis « Ajouter ».</li>":"<li>Ouvre cette page dans Chrome.</li><li>Touche les trois petits points, en haut à droite.</li><li>Choisis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>"}</ol></div>${ios?"<p>Sur iPhone, l'appli garde sa propre mémoire : tu y referas ton avatar une seule fois.</p>":""}`)},
  mode(k){G.set.mode=k;commit()},nq(k){G.set.nq=ME.nq=+k;save("qt-me",ME);commit()},gowrite(){go({t:"gowrite"})},turns(k){G.set.turns=+k;commit()},
  tkick(){kicking=!kicking;render()},kick(x){go({t:"kick",x:+x})},
  start(){kicking=false;err="";go({t:"start"})},

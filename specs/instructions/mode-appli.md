@@ -8,7 +8,7 @@ Retrouver le jeu demande de garder un lien, et la barre du navigateur prend de l
 ## Décision
 Rendre la page installable (PWA). Tauri est écarté : il obligerait chaque joueur à installer une application avant de jouer.
 
-- Icône : notre couronne 3D et « KING LORD », dans le style du jeu. Pas de reprise du logo d'un jeu du commerce.
+- Icône : notre couronne 3D et « RANK LORD », dans le style du jeu. Pas de reprise du logo d'un jeu du commerce.
 - Un simple lien sur l'accueil et en fin de partie, caché si le jeu est déjà installé.
 - Pas de cache hors ligne : l'appli installée affiche toujours la dernière version.
 
