@@ -16,7 +16,7 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Avatar 3D fabriqué sur le téléphone**, gratuit et sans aucune question au joueur : la photo d'origine n'est jamais envoyée. Option IA payante écartée.
 - **Pas de mode un seul téléphone** : retiré à la demande.
 - **Téléphone reconnu sans compte** : identifiant secret gardé dans le navigateur. Pas l'adresse IP, partagée par tout le wifi et changeante.
-- **Traits féminins ou masculins** devinés sur la photo par un modèle local, avec un bouton facultatif pour corriger.
+- **Deux boutons Homme / Femme** sous l'avatar terminé : le sculpteur présélectionne ce qu'il a vu sur la photo, le joueur change s'il veut. Femme : jamais de barbe.
 - **Ambiance** : à la création du salon, on choisit **un seul** grand thème parmi 11 (10 de 35 questions, et « Créez vos questions »), dont humour noir et +18. Tout le monde voit l'ambiance avant de jouer.
 - **QR code lu dans le jeu** : fenêtre par-dessus la page, caméra arrière, image jamais envoyée.
 - **Nom** : King Lord (avant : Qui trône ?). L'adresse garde Rank-Lords.

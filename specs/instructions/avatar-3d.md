@@ -25,7 +25,7 @@ La couronne est une image à part, au même cadrage : le roi change à chaque ma
 - [ ] Durée de création correcte sur de vrais téléphones, iPhone compris.
 
 ## Limites connues
-- Traits féminins ou masculins : devinés, donc parfois faux. 15 visages sur 15 justes à l'essai, ce qui est peu. Le joueur peut corriger d'un bouton.
+- Homme ou Femme : deviné, donc parfois faux. 15 visages sur 15 justes à l'essai, ce qui est peu. Le joueur peut choisir l'autre bouton.
 - Photo sombre : la peau sort plus foncée que dans la réalité.
 - Visage de profil : coiffure approximative.
 - Barbe peu contrastée ou lunettes fines : pas toujours vues.
