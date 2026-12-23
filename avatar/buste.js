@@ -1,266 +1,213 @@
-/* Sculpte un buste 3D à partir de mesures, et le rend en image.
-   Unité : la demi-largeur du visage. Origine : entre les yeux. */
+/* Sculpteur, version argile : chaque partie est un volume de pâte (champ de distance sur une grille).
+   Les volumes se fondent les uns dans les autres, puis on en tire une surface lisse avec ses ombres de contact.
+   Unité : le rayon de la tête. Origine : entre les yeux. Coiffures et visage sont dessinés à la main, les mesures les ajustent. */
 import * as T from "./lib/three.module.min.js";
-export const VERSION=9; // à augmenter quand le rendu change : les avatars déjà faits se refont tout seuls
-/* Points du visage suivis : [repère gauche, repère droit, x, y, z du visage moyen, force en x, force en y]. Une personne = ses écarts à cette moyenne */
-export const PTS=[[10,10,0,0.657,-0.122,1,1.71],[152,152,0,-1.69,-0.122,1,1.61],[6,6,0,-0.105,0.073,1,1.24],[197,197,0,-0.199,0.149,1,1.08],[195,195,0,-0.283,0.226,1,1.0],[4,4,0,-0.482,0.349,1,0.95],[1,1,0,-0.571,0.329,1,0.94],[2,2,0,-0.681,0.127,1,1.11],[0,0,0,-0.873,0.113,1,1.78],[17,17,0,-1.187,0.042,1,1.56],[13,13,0,-0.947,0.038,1,1.83],[14,14,0,-1.07,0.014,1,1.5],[199,199,0,-1.507,-0.006,1,1.46],[109,338,0.255,0.651,-0.148,1.59,1.68],[67,297,0.477,0.617,-0.233,1.64,1.5],[103,332,0.686,0.541,-0.379,1.44,1.58],[54,284,0.833,0.42,-0.543,1.45,2.2],[21,251,0.932,0.261,-0.705,1.7,2.31],[127,356,1.005,-0.142,-0.982,1.91,1.08],[93,323,0.99,-0.573,-1.022,2.22,1.08],[58,288,0.899,-1.047,-0.89,1.68,1.72],[172,397,0.805,-1.238,-0.74,1.47,1.54],[136,365,0.7,-1.369,-0.579,1.52,1.45],[150,379,0.566,-1.483,-0.441,1.49,1.47],[149,378,0.452,-1.562,-0.331,1.55,1.49],[176,400,0.328,-1.627,-0.222,1.63,1.55],[50,280,0.685,-0.503,-0.204,1.82,1.33],[205,425,0.565,-0.619,-0.122,1.95,1.32],[187,411,0.76,-0.712,-0.291,2.15,1.32],[98,327,0.23,-0.637,0.013,1.19,1.28],[129,358,0.281,-0.546,-0.044,1.06,1.32],[33,263,0.605,-0.069,-0.296,1.34,1.59],[133,362,0.25,-0.079,-0.22,0.63,1.34],[159,386,0.447,-0.014,-0.195,1.15,2.6],[145,374,0.432,-0.105,-0.204,1.02,1.6],[70,300,0.788,0.147,-0.337,1.56,1.64],[105,334,0.567,0.272,-0.132,1.65,1.18],[107,336,0.201,0.243,-0.006,1.66,1.2],[61,291,0.404,-0.976,-0.177,1.29,1.65],[37,267,0.117,-0.858,0.101,1.41,1.79],[84,314,0.119,-1.175,0.029,1.15,1.56]];
-const TAU=Math.PI*2,{sin,cos,abs,sqrt,hypot,max,min,PI}=Math,cl=(x,a=0,b=1)=>max(a,min(b,x)),ss=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t,G=(x,s)=>Math.exp(-(x*x)/(s*s)),pw=(x,p)=>Math.sign(x)*Math.pow(abs(x),p);
+export const VERSION=10; // à augmenter quand le rendu change : les avatars déjà faits se refont tout seuls
+/* Points du visage suivis : [repère gauche, repère droit, x, y, z du visage moyen]. Une personne = ses écarts à cette moyenne */
+export const PTS=[[10,10,0,0.657,-0.122],[152,152,0,-1.69,-0.122],[6,6,0,-0.105,0.073],[197,197,0,-0.199,0.149],[195,195,0,-0.283,0.226],[4,4,0,-0.482,0.349],[1,1,0,-0.571,0.329],[2,2,0,-0.681,0.127],[0,0,0,-0.873,0.113],[17,17,0,-1.187,0.042],[13,13,0,-0.947,0.038],[14,14,0,-1.07,0.014],[199,199,0,-1.507,-0.006],[109,338,0.255,0.651,-0.148],[67,297,0.477,0.617,-0.233],[103,332,0.686,0.541,-0.379],[54,284,0.833,0.42,-0.543],[21,251,0.932,0.261,-0.705],[127,356,1.005,-0.142,-0.982],[93,323,0.99,-0.573,-1.022],[58,288,0.899,-1.047,-0.89],[172,397,0.805,-1.238,-0.74],[136,365,0.7,-1.369,-0.579],[150,379,0.566,-1.483,-0.441],[149,378,0.452,-1.562,-0.331],[176,400,0.328,-1.627,-0.222],[50,280,0.685,-0.503,-0.204],[205,425,0.565,-0.619,-0.122],[187,411,0.76,-0.712,-0.291],[98,327,0.23,-0.637,0.013],[129,358,0.281,-0.546,-0.044],[33,263,0.605,-0.069,-0.296],[133,362,0.25,-0.079,-0.22],[159,386,0.447,-0.014,-0.195],[145,374,0.432,-0.105,-0.204],[70,300,0.788,0.147,-0.337],[105,334,0.567,0.272,-0.132],[107,336,0.201,0.243,-0.006],[61,291,0.404,-0.976,-0.177],[37,267,0.117,-0.858,0.101],[84,314,0.119,-1.175,0.029]];
 export const N=72; // directions mesurées autour du visage pour les cheveux
+const TAU=Math.PI*2,{sin,cos,abs,sqrt,hypot,max,min,PI,exp,pow}=Math,cl=(x,a=0,b=1)=>max(a,min(b,x)),ss=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
 export const DEF={genre:0,age:30,skin:[222,170,140],hair:[92,58,38],cloth:[90,84,170],iris:[70,48,36],pts:null,eyeO:.8,browT:.06,smile:.5,dents:0,beard:0,bouc:0,mous:0,barbeL:0,poil:null,lunettes:false,col:1,
  out:Array.from({length:N},(_,i)=>sin(i/N*TAU)>-.2?1.38:0),line:Array.from({length:N},(_,i)=>sin(i/N*TAU)>.2?.8:.98),long:null,curl:0,onde:0,coiffe:null};
-const at=(a,th)=>{const f=((th/TAU%1)+1)%1*N,i=Math.floor(f);return mix(a[i%N],a[(i+1)%N],f-i)};
-const col=c=>new T.Color().setRGB(cl(c[0]/255),cl(c[1]/255),cl(c[2]/255),T.SRGBColorSpace);
-const mat=(c,o={})=>new T.MeshPhysicalMaterial({color:c===null?0xffffff:c.isColor?c:col(c),roughness:.55,...o});
-/* Relief de pâte travaillée à la main : creux de doigts larges et grain fin, ajoutés à la lumière de la matière */
-const grain=(m,k=1)=>{m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace("#include <common>",`#include <common>
-float ph(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float pn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(ph(i),ph(i+vec3(1,0,0)),f.x),mix(ph(i+vec3(0,1,0)),ph(i+vec3(1,1,0)),f.x),f.y),mix(mix(ph(i+vec3(0,0,1)),ph(i+vec3(1,0,1)),f.x),mix(ph(i+vec3(0,1,1)),ph(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float pate(vec3 p){return pn(p*5.5)*.016+pn(p*13.)*.005+pn(p*42.)*.0011;}`).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-{vec3 q=vViewPosition;float e=.012,h=pate(q);vec3 gd=vec3(pate(q+vec3(e,0,0))-h,pate(q+vec3(0,e,0))-h,pate(q+vec3(0,0,e))-h)/e;gd-=normal*dot(gd,normal);normal=normalize(normal+gd*${(1.5*k).toFixed(2)});}`)};m.customProgramCacheKey=()=>"pate"+k;return m};
+const col=c=>new T.Color().setRGB(cl(c[0]/255),cl(c[1]/255),cl(c[2]/255),T.SRGBColorSpace),V=(x,y,z)=>new T.Vector3(x,y,z);
+const lumi=c=>.3*c[0]+.59*c[1]+.11*c[2],blanc=col([255,255,255]);
 const hasard=g=>()=>{g=g+0x6D2B79F5|0;let t=Math.imul(g^g>>>15,1|g);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const V=(x,y,z)=>new T.Vector3(x,y,z);
-const STY=.82; // le bas du visage est raccourci : proportions de personnage
 
-/* Surface quelconque : fn(u,v) donne un point, couleur(u,v,point) une couleur */
-function nappe(nu,nv,fn,couleur,boucle){const g=new T.BufferGeometry,p=[],c=[],t=[],ix=[];
- for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const q=fn(i/nu,j/nv);p.push(q[0],q[1],q[2]);t.push(i/nu,j/nv);if(couleur){const r=couleur(i/nu,j/nv,q);c.push(r.r,r.g,r.b)}}
- for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;ix.push(a,a+1,b,b,a+1,b+1)}
- g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("uv",new T.Float32BufferAttribute(t,2));if(couleur)g.setAttribute("color",new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();
- if(boucle){const n=g.attributes.normal;for(let j=0;j<=nv;j++){const a=j*(nu+1),b=a+nu,v=V(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z)}}
- return g}
-/* Mèches : beaucoup de petits tubes aplatis et effilés, réunis en un seul objet */
-class Meches{constructor(){this.p=[];this.c=[];this.ix=[]}
- /* pts : chemin ; dehors(p) : direction vers l'extérieur ; w : largeur ; e : épaisseur ; prof(t) : profil */
- add(pts,dehors,w,e,c0,c1,prof,seg=16,cote=7){const cv=new T.CatmullRomCurve3(pts),t=V(),n=V(),b=V(),o=V(),k0=this.p.length/3;
-  for(let i=0;i<=seg;i++){const u=i/seg;cv.getPoint(u,o);cv.getTangent(u,t);n.copy(dehors(o));b.crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();const r=max(.002,prof(u));
-   for(let k=0;k<=cote;k++){const a=k/cote*TAU,x=cos(a)*w*r,y=sin(a)*e*r;this.p.push(o.x+b.x*x+n.x*y,o.y+b.y*x+n.y*y,o.z+b.z*x+n.z*y);const f=.82+.18*sin(a),q=mix(0,1,u);this.c.push(mix(c0.r,c1.r,q)*f,mix(c0.g,c1.g,q)*f,mix(c0.b,c1.b,q)*f)}}
-  const L=cote+1;for(let i=0;i<seg;i++)for(let k=0;k<cote;k++){const a=k0+i*L+k,d=a+L;this.ix.push(a,a+1,d,d,a+1,d+1)}}
- mesh(m){const g=new T.BufferGeometry;g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));g.setIndex(this.ix);g.computeVertexNormals();return new T.Mesh(g,m)}}
-/* Pâte à modeler : gros boudins ronds et effilés, un peu irréguliers, comme roulés à la main */
-class Pate extends Meches{
- boudin(pts,dehors,w,e,c,prof=goutte,seg=22,cote=14,strie=0){if(strie)cote=26;const cv=new T.CatmullRomCurve3(pts),t=V(),n=V(),b=V(),o=V(),k0=this.p.length/3,g=k0*.013;
-  for(let i=0;i<=seg;i++){const u=i/seg;cv.getPoint(u,o);cv.getTangent(u,t);n.copy(dehors(o));b.crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();const q=max(.004,prof(u))*(1+.05*sin(u*7+g)+.03*sin(u*15+g*2));
-   for(let k=0;k<=cote;k++){const a=k/cote*TAU,x=pw(cos(a),.86)*w*q,st=strie?1+strie*(Math.pow(abs(cos(a*3+.5*sin(u*3+g))),.55)-.75)*ss(0,.15,u):1,y=pw(sin(a),.86)*e*q*(1+.05*sin(a*3+u*5+g))*st;this.p.push(o.x+b.x*x+n.x*y,o.y+b.y*x+n.y*y,o.z+b.z*x+n.z*y);const f=mix(.8,1.04,.5+.5*sin(a))*(strie?mix(.86,1.03,cl(st*3-2.3)):1);this.c.push(c.r*f,c.g*f,c.b*f)}}
-  const L=cote+1;for(let i=0;i<=seg;i++)(this.bords||=[]).push([k0+i*L,k0+i*L+cote]);for(let i=0;i<seg;i++)for(let k=0;k<cote;k++){const a=k0+i*L+k,d=a+L;this.ix.push(a,d,a+1,d,d+1,a+1)}}
- mesh(m){const o=super.mesh(m),n=o.geometry.attributes.normal;for(const[a,b]of this.bords||[]){const x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l)}return o}}
-const goutte=u=>Math.pow(max(0,sin(PI*mix(.1,1,Math.pow(u,.82)))),.55),mat2=(c,o={})=>grain(mat(c,{roughness:.74,specularIntensity:.55,sheen:.35,sheenRoughness:.6,...o}),1.25);
-const pointu=u=>Math.pow(max(0,sin(PI*mix(.12,1,u))),.6),lache=u=>ss(0,.12,u)*mix(1,.75,u)*(1-ss(.72,1,u)*.9);
-const tube=(pts,r,m,prof=u=>Math.pow(sin(PI*mix(.06,.94,u)),.5),seg=36)=>{const M=new Meches,b=V(1,1,1);b.r=b.g=b.b=1;M.add(pts.map(p=>V(...p)),()=>V(0,0,1),r,r,{r:1,g:1,b:1},{r:1,g:1,b:1},prof,seg,10);const o=M.mesh(m);o.geometry.deleteAttribute("color");return o};
+/* ---------- La pâte ---------- */
+const PAD=.125,smin=(a,b,k)=>{const h=max(k-abs(a-b),0)/k;return min(a,b)-h*h*k*.25};
+class Pate{
+ constructor(b,h){this.b=b;this.h=h;this.n=[0,1,2].map(i=>Math.ceil((b[i+3]-b[i])/h)+1);this.d=new Float32Array(this.n[0]*this.n[1]*this.n[2]).fill(9)}
+ zone(bb,fn,pad=PAD){const{b,h,n,d}=this,a=[0,1,2].map(i=>max(0,Math.floor((bb[i]-pad-b[i])/h))),z=[0,1,2].map(i=>min(n[i]-1,Math.ceil((bb[i+3]+pad-b[i])/h)));
+  for(let k=a[2];k<=z[2];k++)for(let j=a[1];j<=z[1];j++){let o=(k*n[1]+j)*n[0]+a[0];const y=b[1]+j*h,w=b[2]+k*h;for(let i=a[0];i<=z[0];i++,o++)d[o]=fn(d[o],b[0]+i*h,y,w)}return this}
+ plus([f,bb],k=.05){return this.zone(bb,(d,x,y,z)=>smin(d,f(x,y,z),k),max(PAD,k))}
+ moins([f,bb],k=.03){return this.zone(bb,(d,x,y,z)=>-smin(-d,f(x,y,z),k),max(PAD,k))}
+ en(x,y,z){const{b,h,n,d}=this,u=(x-b[0])/h,v=(y-b[1])/h,w=(z-b[2])/h,i=Math.floor(u),j=Math.floor(v),k=Math.floor(w);if(i<0||j<0||k<0||i>=n[0]-1||j>=n[1]-1||k>=n[2]-1)return 9;
+  const a=u-i,c=v-j,e=w-k,o=(k*n[1]+j)*n[0]+i,X=n[0],Z=n[0]*n[1];return((d[o]*(1-a)+d[o+1]*a)*(1-c)+(d[o+X]*(1-a)+d[o+X+1]*a)*c)*(1-e)+((d[o+Z]*(1-a)+d[o+Z+1]*a)*(1-c)+(d[o+Z+X]*(1-a)+d[o+Z+X+1]*a)*c)*e}
+ /* surface : un point par case traversée, au milieu des croisements */
+ surface(){const{b,h,n,d}=this,[X,Y,Z]=n,XY=X*Y,id=new Int32Array(d.length).fill(-1),p=[],ix=[],E=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]],O=[0,1,X,X+1,XY,XY+1,XY+X,XY+X+1];let c=0;
+  for(let k=0;k<Z-1;k++)for(let j=0;j<Y-1;j++)for(let i=0;i<X-1;i++){const o=(k*Y+j)*X+i;let m=0;for(let q=0;q<8;q++)if(d[o+O[q]]<0)m|=1<<q;if(!m||m===255)continue;let x=0,y=0,z=0,s=0;
+   for(const[a,e]of E){if((m>>a&1)===(m>>e&1))continue;const da=d[o+O[a]],t=da/(da-d[o+O[e]]);x+=mix(a&1,e&1,t);y+=mix(a>>1&1,e>>1&1,t);z+=mix(a>>2,e>>2,t);s++}
+   id[o]=c++;p.push(b[0]+(i+x/s)*h,b[1]+(j+y/s)*h,b[2]+(k+z/s)*h)}
+  const f=(a,q,e,g,r)=>r?ix.push(a,q,e,a,e,g):ix.push(a,e,q,a,g,e);
+  for(let k=1;k<Z-1;k++)for(let j=1;j<Y-1;j++)for(let i=1;i<X-1;i++){const o=(k*Y+j)*X+i,s=d[o]<0;if(s!==d[o+1]<0)f(id[o-X-XY],id[o-XY],id[o],id[o-X],s);if(s!==d[o+X]<0)f(id[o-1-XY],id[o-1],id[o],id[o-XY],s);if(s!==d[o+XY]<0)f(id[o-1-X],id[o-X],id[o],id[o-1],s)}
+  const N=new Float32Array(p.length),e=h*.8;for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2],q=[this.en(x+e,y,z)-this.en(x-e,y,z),this.en(x,y+e,z)-this.en(x,y-e,z),this.en(x,y,z+e)-this.en(x,y,z-e)],l=hypot(...q)||1;N[i]=q[0]/l;N[i+1]=q[1]/l;N[i+2]=q[2]/l}
+  const g=new T.BufferGeometry;g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("normal",new T.BufferAttribute(N,3));g.setIndex(ix);return g}}
+/* Volumes de base : chacun renvoie [distance, boîte] */
+const oeuf=(x0,y0,z0,a,b,c)=>[(x,y,z)=>{x-=x0;y-=y0;z-=z0;const p=hypot(x/a,y/b,z/c),q=hypot(x/a/a,y/b/b,z/c/c);return q<1e-6?-min(a,b,c):p*(p-1)/q},[x0-a,y0-b,z0-c,x0+a,y0+b,z0+c]];
+const baton=(A,B,r1,r2=r1)=>{const v=B.map((q,i)=>q-A[i]),l=v[0]**2+v[1]**2+v[2]**2,r=max(r1,r2);return[(x,y,z)=>{const t=cl(((x-A[0])*v[0]+(y-A[1])*v[1]+(z-A[2])*v[2])/l);return hypot(x-A[0]-v[0]*t,y-A[1]-v[1]*t,z-A[2]-v[2]*t)-mix(r1,r2,t)},[0,1,2].map(i=>min(A[i],B[i])-r).concat([0,1,2].map(i=>max(A[i],B[i])+r))]};
+/* Mèche : un ruban de pâte bombé qui suit une courbe. w largeur, e épaisseur, prof(t) profil, strie : sillons du peigne */
+const effile=t=>mix(.55,1,ss(0,.25,t))*pow(max(0,1-pow(max(0,t-.3)/.7,2.2)),.62)+.03,plein=t=>mix(.6,1,ss(0,.2,t))*mix(1,.82,ss(.5,.9,t))*sqrt(max(0,1-pow(max(0,t-.82)/.18,2)))+.02;
+const meche=(pts,w,e,{prof=effile,strie=.2,centre=[0,.15,-.1],seg=15,sillons=2.5}={})=>{const cv=new T.CatmullRomCurve3(pts.map(p=>V(...p)),false,"centripetal"),P=[],bb=[9,9,9,-9,-9,-9];
+ for(let i=0;i<=seg;i++){const t=i/seg,p=cv.getPoint(t),g=cv.getTangent(t),n=V(p.x-centre[0],p.y-max(min(p.y,centre[1]),-3),p.z-centre[2]).normalize(),b=V().crossVectors(g,n).normalize();n.crossVectors(b,g).normalize();const r=prof(t);P.push([p.x,p.y,p.z,b.x,b.y,b.z,n.x,n.y,n.z,w*r,e*r,t]);const R=w*r;for(let k=0;k<3;k++){const q=[p.x,p.y,p.z][k];bb[k]=min(bb[k],q-R);bb[k+3]=max(bb[k+3],q+R)}}
+ return[(x,y,z)=>{let bd=1e9,bi=0,bt=0;for(let i=0;i<seg;i++){const a=P[i],c=P[i+1],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2],px=x-a[0],py=y-a[1],pz=z-a[2];let t=(px*vx+py*vy+pz*vz)/(vx*vx+vy*vy+vz*vz);t=t<0?0:t>1?1:t;const dx=px-vx*t,dy=py-vy*t,dz=pz-vz*t,q=dx*dx+dy*dy+dz*dz;if(q<bd){bd=q;bi=i;bt=t}}
+  const a=P[bi],c=P[bi+1],m=(k)=>a[k]+(c[k]-a[k])*bt,W=m(9),H=m(10),dx=x-m(0),dy=y-m(1),dz=z-m(2),X=dx*m(3)+dy*m(4)+dz*m(5),Y=dx*m(6)+dy*m(7)+dz*m(8),L2=max(0,bd-X*X-Y*Y),p=sqrt((X/W)**2+(Y/H)**2+L2/H/H),q=sqrt((X/W/W)**2+(Y/H/H)**2+L2/H**4);let r=q<1e-6?-H:p*(p-1)/q;
+  if(strie&&abs(X)<W){const g=abs(cos(X/W*PI*sillons*.5+.4));r+=strie*H*pow(1-g,2.2)*ss(1,.7,abs(X)/W)*ss(0,.12,m(11))}return r},bb]};
+const bouclette=(q,r,sens,a0)=>{const n=V(q[0],(q[1]-.2)*.9,q[2]+.1).normalize(),u=V(0,1,.01).cross(n).normalize(),v=n.clone().cross(u);return[(x,y,z)=>{x-=q[0];y-=q[1];z-=q[2];const d=hypot(x,y,z),a=x*u.x+y*u.y+z*u.z,b=x*v.x+y*v.y+z*v.z,h=x*n.x+y*n.y+z*n.z,R=hypot(a,b)/r;return d-r+.17*r*ss(-.1,.4,h/r)*pow(max(0,.5+.5*cos(sens*Math.atan2(b,a)+R*8.5+a0)),2.5)*ss(1.25,.8,R)},[q[0]-r,q[1]-r,q[2]-r,q[0]+r,q[1]+r,q[2]+r]]};
+/* Ombres de contact : on regarde combien de pâte il y a juste au-dessus de chaque point */
+function ombres(g,tas,couleur,chaud=0){const p=g.attributes.position,n=g.attributes.normal,c=new Float32Array(p.count*3),t=new T.Color;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=n.getX(i),b=n.getY(i),e=n.getZ(i);let o=0;for(const[s,w]of[[.045,.34],[.085,.4],[.13,.42]]){let d=9;for(const q of tas)d=min(d,q.en(x+a*s,y+b*s,z+e*s));o+=w*cl((s-d)/s,0,1.3)}
+  const l=cl(1-.8*o,.12,1);t.copy(couleur(x,y,z,a,b,e));c[i*3]=t.r*pow(l,1-.45*chaud);c[i*3+1]=t.g*pow(l,1+.1*chaud);c[i*3+2]=t.b*pow(l,1+.12*chaud)}g.setAttribute("color",new T.BufferAttribute(c,3));return g}
+const matiere=o=>new T.MeshPhysicalMaterial({vertexColors:true,roughness:.55,...o});
+/* Petite surface réglée, pour les pièces simples */
+function nappe(nu,nv,fn){const g=new T.BufferGeometry,p=[],ix=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)p.push(...fn(i/nu,j/nv));for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;ix.push(a,a+1,b,b,a+1,b+1)}g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g}
+/* Tricot dessiné dans la lumière : colonnes de petits V */
+const tricot=(m,cx,cz,R)=>{m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vQ;").replace("#include <begin_vertex>","#include <begin_vertex>\nvQ=position;");
+ s.fragmentShader=s.fragmentShader.replace("#include <common>",`#include <common>
+varying vec3 vQ;float mailles(vec3 q){float a=atan(q.x-(${cx.toFixed(3)}),q.z-(${cz.toFixed(3)}))*${(R*13).toFixed(2)},f=abs(fract(a)-.5)*2.;return (.5+.5*cos(6.2832*(q.y*14.-f*.55)))*.6*smoothstep(1.,.75,f)+smoothstep(1.,.45,f)*.7;}`).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+{float h0=mailles(vQ);vec2 dh=vec2(dFdx(h0),dFdy(h0))*.011;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(dh.x*r1+dh.y*r2));diffuseColor.rgb*=mix(.8,1.04,clamp(h0,0.,1.));}`)};m.customProgramCacheKey=()=>"tricot"+[cx,cz,R].map(x=>x.toFixed(2));return m};
 
-/* ---------- Visage ---------- */
-function visage(m){const F=cl(m.genre),H=cl(-m.genre),vieux=cl((m.age-38)/35),k=mix(1.35,.8,cl(m.tour||0)); // écarts un peu accentués ; moins si la photo est de côté
- // écarts de la personne, en proportions de personnage
- const D=PTS.map((q,i)=>{const d=m.pts?[0,1,2].map(j=>cl((m.pts[i*3+j]||0),-.32,.32)):[0,0,0];return{l:q[0],r:q[1],x:q[2],y:q[3]*STY,z:q[4],dx:cl(d[0]*k*q[5],-.4,.4),dy:cl(d[1]*STY*k*q[6],q[3]>.35?-.1:-.4,q[3]>.35?.14:.4),dz:d[2]*.6}}),de=l=>D.find(q=>q.l===l),pos=l=>{const q=de(l);return[q.x+q.dx,q.y+q.dy]};
- // le contour et le relief suivent les écarts ; yeux, sourcils et bouche ont leur propre sculpture
- const W=D.filter(q=>![33,133,159,145,70,105,107,61,37,84,13,14,0,17,6].includes(q.l)).map(q=>({...q,s:q.l===q.r?.2:q.x>.7?.3:.22}));
- const allure=(x,y)=>[(H*.045-F*.05)*G(y+.86,.3)*ss(.25,.7,abs(x)),(F*.05-H*.04)*G(y+1.25,.3)];
- const warp=(X,Y,Z)=>{if(Z<-.25)return[X,Y,Z];const a=abs(X),f=ss(-.25,.15,Z);let sx=0,sy=0,sz=0,w=.15;for(const q of W){const d=(a-q.x)*(a-q.x)+(Y-q.y)*(Y-q.y);if(d>.6)continue;const e=Math.exp(-d/(q.s*q.s));w+=e;sx+=e*q.dx;sy+=e*q.dy;sz+=e*q.dz}
-  const g=allure(X,Y);return[X+Math.sign(X)*(sx/w+g[0])*f*ss(0,.12,a),Y+(sy/w+g[1])*f,Z+sz/w*f]};
- const nzY=pos(4)[1],nw=cl(pos(129)[0]*(.72-.05*F+.02*H),.12,.32),nk=cl(nw/.23,.72,1.3),eye={x:cl((pos(33)[0]+pos(133)[0])/2,.38,.58)*.95,y:(pos(33)[1]+pos(133)[1])/2+.01,w:cl((pos(33)[0]-pos(133)[0])*.65,.18,.285)*(1+.03*F-.02*H),t:cl((pos(33)[1]-pos(133)[1])*.55+.015+.02*F,-.05,.075)};
- const my=mix(-.97*STY,(pos(13)[1]+pos(14)[1])/2,.8)+.015,mw=cl(pos(61)[0]*.8,.24,.44),TOP=1.2,CH=1.38;
- const tete=(x,y,z)=>{const t=y<0?-y:0;let X=x*(1-.15*t*t-.17*t*t*t*t+(.05+.02*H-.03*F)*G(t-.74,.26)),Y=y*(y>0?TOP:CH),Z=z*(z>0?1.0:1.1);
-  if(y>0)X*=1+.035*sin(PI*y);
-  if(z>0){const f=ss(0,.45,z),a=abs(X),R=(cx,cy,r)=>Math.exp(-((a-cx)*(a-cx)+(Y-cy)*(Y-cy))/(r*r));
-   let d=-.035*G(Y+.05,.5)*G(X,.8);
-   d+=.05*G(Y-eye.y-.29,.11)*G(a-.38,.34)*(1+.5*H-.6*F);// arcade
-   d-=.085*R(eye.x,eye.y,.24)+.05*R(.2,eye.y+.02,.12)+.075*R(eye.x,eye.y-.22,.15);// orbites, et joue pleine sous l'œil
-   d+=.085*R(.56,-.45,.25)+.05*R(.62,-.4,.16)*m.smile;// pommettes
-   const nt=cl((.06-Y)/(.06-nzY)),bas=ss(nzY-.15,nzY+.04,Y);
-   // nez : arête, bout et ailes sont des volumes ronds qui se rejoignent
-   const S=(cx,cy,rx,ry)=>Math.pow(max(0,1-((a-cx)/rx)**2-((Y-cy)/ry)**2),.95),pn=(...l)=>Math.pow(l.reduce((s,x)=>s+x**2.6,0),1/2.6);
-   d+=pn((.025+.12*Math.pow(nt,1.6))*G(X,mix(.1,.12,nt))*bas*ss(.2,-.05,Y),(.27-.02*F)*S(0,nzY+.015,.165*mix(1,nk,.7),.16),.105*S(nw*.7,nzY-.02,.09*nk,.085));
-   d-=.022*R(nw*.42,nzY-.12,.045);// narines
-   d+=.05*G(X,.34)*G(Y-my,.16);d-=.045*G(X,.2)*G(Y-my+.19,.06);// autour des lèvres
-   d+=.085*G(X,.2+.05*H)*G(Y+CH*.9,.15);// menton
-   d-=.022*H*G(X,.028)*G(Y+CH*.9,.07);
-   const pli=a-(.27+(nzY-.03-Y)*.42);d-=(.003+.018*vieux+.006*m.smile)*G(pli,.06)*ss(my-.1,my+.05,Y)*ss(nzY+.06,nzY-.06,Y);// sillon du sourire
-   if(vieux>.05)d-=.012*vieux*(G(Y-.5,.018)+G(Y-.6,.018)+.7*G(Y-.41,.016))*G(X,.42)*(1+.4*sin(X*9));
-   Z+=d*f}
-  return warp(X,Y,Z)};
- // profondeur de la surface au point (x,y) vu de face
- const surf=(x,y)=>{let dx=x,dy=y/(y>0?TOP:CH),dz=.8,q;for(let i=0;i<14;i++){const s=dx*dx+dy*dy;dz=sqrt(max(.0004,1-s));q=tete(dx,dy,dz);dx+=(x-q[0])*.85;dy+=(y-q[1])*.72}return q[2]};
- return{F,H,vieux,tete,surf,pos,eye,nzY,nw,my,mw,CH,TOP}}
+/* ---------- Mesures de la personne, ramenées aux proportions du personnage ---------- */
+function traits(m){const F=cl(m.genre),H=cl(-m.genre),k=mix(1,.55,cl(m.tour||0)),e=(l,j)=>{const i=PTS.findIndex(q=>q[0]===l);return m.pts&&i>=0?cl(m.pts[i*3+j]||0,-.2,.2)*k:0},moy=(l,j)=>l.reduce((s,q)=>s+e(q,j),0)/l.length;
+ const L=cl(moy([152,176],1),-.17,.17),machoire=cl(moy([172,136,150],0)*3.2,-.13,.13)+.05*H-.035*F;
+ return{F,H,vieux:cl((m.age-42)/32),jaw:machoire,joue:cl(moy([50,205,187],0)*2.2,-.09,.09)+.02*F,chin:-1.2+L*.85-.03*H+.03*F,front:cl(moy([103,54,21],0)*2,-.05,.05),
+  ex:.455+cl(moy([33,133],0)*2.4,-.055,.055),ey:0,ew:.222+cl((e(33,0)-e(133,0))*1.4,-.03,.03)+.008*F-.008*H,eh:mix(.125,.188,cl(m.eyeO*1.05))*(1+.04*F-.05*H),et:cl((e(33,1)-e(133,1))*1.4+.012+.02*F,-.045,.07),
+  ny:-.455+cl(e(4,1)*1.4,-.08,.08),nr:.134+cl(e(129,0)*1.3,-.03,.045)+.014*H-.012*F,my:-.765+cl(e(13,1)*.75+L*.2,-.09,.09),mw:.31+cl(e(61,0)*.9,-.07,.09),
+  by:.385+cl(moy([105,107],1)*1.6,-.07,.08)+.02*F-.015*H,bt:cl(m.browT,.03,.09)}}
 
-function toile(n,f){const c=document.createElement("canvas");c.width=c.height=n;f(c.getContext("2d"),n);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
-const oeilImage=(ir,R,ri)=>toile(512,(g,n)=>{const h=n/2,k=h/R;let a=g.createRadialGradient(h,h,0,h,h,h);a.addColorStop(0,"#fffdfa");a.addColorStop(.62,"#fbf6f1");a.addColorStop(.9,"#e9d6cd");a.addColorStop(1,"#d9b9ae");g.fillStyle=a;g.fillRect(0,0,n,n);
- const r=ri*k,c=(f,p=0)=>"rgb("+ir.map(v=>Math.round(cl(v*f+p,0,255))).join()+")";g.save();g.beginPath();g.arc(h,h,r,0,TAU);g.clip();a=g.createRadialGradient(h,h+r*.35,r*.1,h,h,r);a.addColorStop(0,c(1.35,16));a.addColorStop(.5,c(1,6));a.addColorStop(.82,c(.85));a.addColorStop(1,c(.28));g.fillStyle=a;g.fillRect(0,0,n,n);
- 
- g.restore();g.strokeStyle=c(.16);g.lineWidth=r*.09;g.beginPath();g.arc(h,h,r*.97,0,TAU);g.stroke();g.fillStyle="#0b0708";g.beginPath();g.arc(h,h,r*.64,0,TAU);g.fill()});
+/* ---------- Tête ---------- */
+function tete(m,t){const{F,H,vieux}=t,p=new Pate([-1.42,-1.75,-1.3,1.42,1.45,1.4],.0235),c=t.chin,w=1+t.front;
+ p.plus(oeuf(0,.3,-.1,.985*w,1.0,1.02),.1).plus(oeuf(0,-.28,.06,.86+t.joue*.6,.78,.8),.35);
+ p.plus(oeuf(0,c+.52,.22,.62+t.jaw,.5,.6),.4).plus(oeuf(0,c+.2,.5,.27+t.jaw*.6+.03*H,.2,.24),.35);
+ for(const s of[1,-1])p.plus(oeuf(s*(.46+t.joue*.5),-.42,.52,.33,.3,.3),.3).moins(oeuf(s*t.ex,.03,1.16,.27,.2,.28),.22);
+ p.plus(oeuf(0,-.74,.7,.34,.22,.17),.2);// autour de la bouche
+ const surf=(x,y)=>{let a=1.35,b=0;for(let i=0;i<60;i++){b=a-.03;if(p.en(x,y,b)<0)break;a=b}for(let i=0;i<12;i++){const c=(a+b)/2;p.en(x,y,c)<0?b=c:a=c}return a};
+ // nez : une boule, un petit pont et deux ailes à peine marquées
+ const nz=surf(0,t.ny),r=t.nr;p.plus(baton([0,-.02,surf(0,-.02)-.075],[0,t.ny+.04,nz+.0],.045,.075),.13).plus(oeuf(0,t.ny,nz+.055,r*1.02,r*.92,r*.95),.09);
+ for(const s of[1,-1])p.plus(oeuf(s*r*.86,t.ny-.035,nz-.0,r*.5,r*.48,r*.55),.06);
+ const nu=new Pate(p.b,p.h);nu.d.set(p.d);
+ // oreilles
+ if(m.coiffe?.t!=="voile")for(const s of[1,-1]){const x=s*(.99*w);p.plus(oeuf(x+s*.05,-.12,-.12,.1,.235,.165),.05).moins(oeuf(x+s*.15,-.1,-.06,.075,.14,.09),.06).plus(oeuf(x+s*.045,-.31,-.09,.06,.08,.07),.05)}
+ // yeux : une boule de paupière, puis on ouvre le regard
+ const yeux=[1,-1].map(s=>{const x=s*t.ex,R=.285,z=surf(x,0)-R+.075;return{s,x,z,R}});
+ for(const{s,x,z,R}of yeux)p.plus(oeuf(x,0,z,R+.02,R+.0,R+.022),.1);
+ const fente=(o,g=0)=>(X,Y)=>{const u=(X-o.x)/(t.ew+g),y=Y-t.et*u*o.s,h=y>0?t.eh+g:(t.eh*.8+g),a=abs(u),q=pow(pow(a,2.3)+pow(abs(y)/h,2.1),1/2.2);return(q-1)*min(t.ew,h)};
+ for(const o of yeux){const f=fente(o);p.moins([(x,y,z)=>max(f(x,y),o.z-z),[o.x-.3,-.3,o.z,o.x+.3,.3,o.z+.4]],.028)}
+ // bouche
+ const sm=mix(.03,.085,cl(m.smile)),rit=m.dents>.3?mix(.35,1,ss(.3,.9,m.dents)):0,trait=x=>t.my+sm*((x/t.mw)**2-.35),bz=x=>surf(x,trait(x));
+ const pt=Array.from({length:13},(_,i)=>{const x=(i/6-1)*t.mw;return[x,trait(x),0]});for(const q of pt)q[2]=bz(q[0]);
+ let bouche=null;if(rit>.05){const hh=mix(.1,.19,rit),mw=t.mw*1.08,z0=bz(0),haut=x=>t.my+.045+sm*1.1*((x/mw)**2-.3);bouche={hh,mw,z0,haut};
+  p.moins([(x,y,z)=>max(max(y-haut(x),(hypot(x/mw,(y-haut(0))/hh)-1)*hh),bz(0)-.26-.9*x*x-z),[-mw,t.my-hh-.1,z0-.45,mw,t.my+.2,z0+.2]],.04)}
+ else{for(const[dy,e,l]of[[.03,.026,.72],[-.04,.036,.62]])p.plus(oeuf(0,trait(0)+dy,bz(0)-.012,t.mw*l,e+.012,e),.05);
+  for(let i=0;i<12;i++)p.moins(baton([pt[i][0],pt[i][1],pt[i][2]+.018],[pt[i+1][0],pt[i+1][1],pt[i+1][2]+.018],.017),.03)}
+ for(const s of[1,-1]){const x=s*t.mw*1.06,y=trait(t.mw)+.005;p.moins(oeuf(x,y,surf(x,y)+.015,.03,.04,.035),.05)}
+ if(vieux>.15)for(const s of[1,-1])for(let i=0;i<4;i++){const a=[.24+i*.045,t.ny-.02-i*.07],b=[.24+(i+1)*.045,t.ny-.02-(i+1)*.07];p.moins(baton([s*a[0],a[1],surf(s*a[0],a[1])+.02],[s*b[0],b[1],surf(s*b[0],b[1])+.02],.012+.012*vieux),.07)}
+ p.plus(baton([0,-1.75,-.12],[0,-.7,-.1],.4+.05*H-.03*F),.14);
+ return{p,nu,surf,yeux,fente,trait,bz,bouche,pt,rit}}
 
-export function buste(m){m={...DEF,...m};if(m.sans)for(const k of m.sans)k==="barbe"?m.beard=m.bouc=m.mous=0:m[k]=k==="coiffe"?null:false;if(m.teint){const f=1.11**m.teint;m.skin=m.skin.map((x,i)=>cl(x*f+(f>1?(f-1)*[6,14,18][i]:0),20,252))}if(m.genre>0)m.beard=m.bouc=m.mous=0;const v=visage(m),{F,H,vieux,tete,surf,pos,eye,nzY,nw,my,mw,CH}=v,S=new T.Group,tt=new T.Group;S.add(tt);
- const al=hasard(11),pose=(o,g=tt)=>{o.castShadow=o.receiveShadow=true;g.add(o);return o},add=(g,mt,ou=tt)=>pose(new T.Mesh(g,mt),ou);
- const Lp=.3*m.skin[0]+.59*m.skin[1]+.11*m.skin[2],peau=col(m.skin.map(x=>x*mix(.86,1,ss(80,190,Lp)))),L=.3*m.skin[0]+.59*m.skin[1]+.11*m.skin[2],rouge=peau.clone().lerp(col([236,62,58]),mix(.42,.72,ss(110,200,L))),ombre=peau.clone().multiply(col([214,150,140])),lum=peau.clone().lerp(col([255,236,214]),.35);
- const Lh=.3*m.hair[0]+.59*m.hair[1]+.11*m.hair[2],clairH=1+.12*ss(80,125,Lh)-.24*ss(140,205,Lh),chev=col(m.hair.map((x,i)=>min(250,x*clairH)+max(0,[44,43,51][i]-x)*.85*ss(62,30,Lh)+max(0,[30,20,14][i]-x)*.5)),barbe=col(m.poil||m.hair),matPeau=o=>grain(mat(null,{vertexColors:true,roughness:.7,specularIntensity:.5,sheen:.5,sheenRoughness:.5,sheenColor:lum,...o}),.45);
- // barbe : où elle pousse
- const poilu=max(m.beard,m.bouc,m.mous),bk=[m.beard,max(m.bouc,m.beard),max(m.mous,m.beard*.8)].map(x=>ss(.12,.45,x));
- const barbeK=(x,y,z,n=bk)=>{if(z<-.1)return 0;const a=abs(x),haut=mix(my-.03,-.2,ss(.42,.95,a)),jaw=1-ss(haut-.05,haut+.1,y),lev=ss(1.12,.98,hypot(x/mw,(y-my+.01)/.12)),mo=ss(my+.055,my+.09,y)*(1-ss(nzY-.17,nzY-.12,y))*(1-ss(mw*.95,mw*1.2,a));
-  return cl(max(jaw*max(n[0],n[1]*(1-ss(.24,.36,a))),mo*n[2])*(1-lev))*ss(-.1,.08,z)};
- /* ----- tête ----- */
- const teint=(x,y,z)=>{const c=peau.clone(),a=abs(x),g=(cx,cy,r)=>Math.exp(-((a-cx)**2+(y-cy)**2)/(r*r));if(z<0)return c;
-  c.lerp(rouge,cl(g(.6,-.43,.27)*(.5+.18*F)+g(0,nzY-.01,.17)*.5+g(nw,nzY-.05,.09)*.14+g(0,-CH*.93,.16)*.1));c.lerp(lum,g(0,.45,.4)*.25+g(.5,-.2,.12)*.18+G(x,.07)*G(y+.2,.18)*.14);
-  c.lerp(ombre,cl(g(eye.x,eye.y+.05,.22)*(.1+.12*vieux)+g(.2,eye.y,.1)*.12+g(0,my-.19,.08)*.22+g(nw*.55,nzY-.15,.07)*.25+vieux*g(eye.x,eye.y-.24,.09)*.35));
-  c.lerp(col([70,26,22]),cl(Math.exp(-((a-nw*.5)**2+(y-nzY+.122)**2)/.0011)*.22));
-  if(H&&!poilu)c.lerp(chev,.1*H*barbeK(x,y,z,[1,1,.8]));if(poilu)c.lerp(barbe,barbeK(x,y,z)*(poilu>.36?y>my+.03?.12:.6:.38));return c};
- const dir=(u,w)=>{const a=w*PI,b=u*TAU+.45*sin(u*TAU);return[sin(a)*sin(b),cos(a),-sin(a)*cos(b)]};
- add(nappe(300,230,(u,w)=>tete(...dir(u,w)),(u,w,q)=>teint(...q),1),matPeau());
- /* ----- oreilles ----- */
- const voile=m.coiffe?.t==="voile",cache=[0,PI].map(a=>voile||at(m.out,a-.2*(a?-1:1))>1.2);
- for(const s of[1,-1])if(!cache[s>0?0:1]){const o=pose(new T.Mesh(nappe(64,40,(u,r)=>{const f=u*TAU,bas=ss(.2,-1,sin(f)),X=cos(f)*.155*(1-.32*bas)*r+.02*bas,Y=sin(f)*.255*r,q=r;
-   const h=.055*G(q-.86,.1)*(1-.75*G(f-PI,.7))-.055*Math.exp(-((X-.0)**2/.0042+(Y+.03)**2/.012))+.03*G(hypot((X+.015)/.6,(Y-.02))-.15,.032)*(1-bas)-.13*ss(.93,1,q);return[X,Y,h]},(u,r,q)=>peau.clone().lerp(rouge,.12+.25*G(r-.35,.3)+.12*ss(.8,1,r)).lerp(ombre,.55*Math.exp(-(q[0]**2/.004+(q[1]+.03)**2/.011))),1),matPeau({side:T.DoubleSide})));
-  o.scale.set(s*1.12,1.12,1.1);o.position.set(s*1.03,-.17,-.1);o.rotation.set(0,s*.62,-s*.13);
-  if(F>.3){const b=add(new T.SphereGeometry(.06,28,20),mat([255,205,80],{roughness:.16,metalness:.55,clearcoat:1}));b.position.set(s*1.06,-.47,0)}}
- /* ----- yeux ----- */
- const R=.34,ouv=mix(.6,1.12,cl(m.eyeO))*(1+.05*F-.06*H),hu=.195*ouv,hb=.135*mix(1,.8,m.smile*.7),tex=oeilImage(m.iris,R,.168);
- const lid=peau.clone().lerp(ombre,.16).lerp(rouge,.1),cil=col(m.hair.map(x=>x*.22));
- for(const s of[1,-1]){const cx=s*eye.x,cy=eye.y,cz=surf(cx,cy)-R+.085,A=eye.w,E=V(cx,cy,cz);
-  const haut=u=>hu*Math.pow(max(0,1-Math.pow(abs(u),2.5)),.75)+eye.t*u*s,bas=u=>-hb*Math.pow(max(0,1-Math.pow(abs(u),2.2)),.8)+eye.t*u*s;
-  const sph=(x,y,r)=>[cx+x,cy+y,cz+sqrt(max(0,r*r-x*x-y*y))],Rl=R+.02;
-  const ball=nappe(40,30,(u,w)=>{const U=(u*2-1),x=U*A*1.03,y=mix(bas(U)-.05,haut(U)+.05,w);return sph(x,y,R)}),uv=ball.attributes.uv,bp=ball.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,.5+(bp.getX(i)-cx-.022)/R/2,.5+(bp.getY(i)-cy-.004)/R/2);
-  {const n=ball.attributes.normal;if(n.getZ(600)<0){ball.index.array.reverse();ball.computeVertexNormals()}}add(ball,mat(null,{map:tex,roughness:.12,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.8}));
-  const paup=(f,b)=>nappe(60,22,(u,w)=>{const X=(u*2-1)*A*1.17,U=cl(X/A,-1,1),y=f(U)+b*Math.pow(w,.8)*(b>0?.2:.17),q=sph(X,y,Rl+.012*sin(PI*min(1,w*3))),zs=surf(q[0],q[1])+.005-.013*max(ss(.45,1,w),ss(1.02,1.17,abs(X/A))),fo=max(ss(.03,b>0?.85:.6,w),ss(.94,1.1,abs(X/A)));q[2]=mix(q[2],zs,fo);return q},(u,w,q)=>lid.clone().lerp(teint(...q),max(ss(.1,.75,w),ss(.75,1.05,abs(u*2-1)))).lerp(rouge,b>0?.08*F*(1-w):.05*(1-w)));
-  const pu=paup(haut,1),pb=paup(bas,-1);pu.index.array.reverse();pu.computeVertexNormals();if(true){for(const [q,b] of[[pu,1],[pb,-1]]){const n=q.attributes.normal;let z=0;for(let i=0;i<n.count;i++)z+=n.getZ(i);if(z<0){q.index.array.reverse();q.computeVertexNormals()}add(q,matPeau()).castShadow=b>0}}
-  const bord=(f,r,n=17)=>Array.from({length:n},(_,i)=>{const u=i/(n-1)*2-1;return sph(u*A,f(u),r)});
-  add(tube(bord(haut,Rl+.004),.017,mat(lid.clone().lerp(ombre,.4),{roughness:.4})).geometry,mat(lid.clone().lerp(ombre,.4),{roughness:.4}));add(tube(bord(bas,Rl),.014,null).geometry,mat(peau.clone().lerp(rouge,.2),{roughness:.7}));
-  add(tube(bord(haut,Rl+.012).map(p=>[p[0],p[1]-.002,p[2]+.006]),.016+.007*F,null).geometry,mat(cil,{roughness:.6}));
+/* ---------- Coiffures, dessinées une par une ---------- */
+/* point sur le crâne : az = 0 devant, + à droite de l'image ; el = hauteur ; l = distance au crâne */
+const cr=(az,el,l=0)=>{const a=az*PI/180,e=el*PI/180,r=1+l;return[sin(a)*cos(e)*.99*r,.3+sin(e)*1.0*r,-.1+cos(a)*cos(e)*1.02*r]};
+function coiffure(m,t,tt){const o=(a,b)=>{let s=0,n=0;for(let i=0;i<N;i++){const y=sin(i/N*TAU);if(y>=a&&y<b&&m.out[i]>0){s+=m.out[i];n++}}return n?s/n:0},haut=o(.55,1.1),cote=o(-.15,.3),vu=m.out.filter((x,i)=>x>0&&sin(i/N*TAU)>.3).length;if(vu<6&&!m.long)return null;
+ const li=a=>m.line[((Math.round(a/TAU*N)%N)+N)%N],front=max(li(PI*.41),li(PI/2),li(PI*.59)),c=li(PI*.68)>li(PI*.32)?1:-1,frange=front<.7,V2=cl((haut-1.2)/.45),{F}=t,court=haut<1.26&&!m.long,sousCoiffe=m.coiffe&&m.coiffe.t!=="voile";
+ const p=new Pate([-2.05,m.long?-3.1:-1.25,-1.75,2.05,2.25,1.65],.0315),M=(q,w,e,x)=>p.plus(meche(q.map(a=>[a[0]*c,a[1],a[2]]),w,e,x),x?.k||.045),C=(...a)=>cr(...a);
+ const ca=2+1.6*t.H;
+ // calotte : la tête un peu épaissie, avec une ouverture pour le visage
+ const calotte=(ep,hl,la,bas,k=.09,px=.55)=>p.zone([-1.2,-1.1,-1.3,1.2,1.5,1.2],(d,x,y,z)=>{const g=tt.nu.en(x,y,z);if(g>8)return d;const vis=(pow(pow(abs(x)/la,ca)+pow(abs(y+.12)/(hl+.12),ca)+pow(abs(z-1.0),ca),1/ca)-1)*.8,cou=bas-y+max(0,z+.1)*.35;const e2=mix(-.03,ep,ss(.03,.25,vis)),pli=px===null?0:.03*ss(.05,.25,vis)*pow(abs(cos(Math.atan2(y-.9,(x-px*c)*1.0)*9+z*2)),.6);return smin(d,-smin(-(g-e2-pli),-max(-vis,cou),k),.05)},0);
+ const oreille=(l=.05)=>{if(t.H>.2){for(const s of[1,-1])for(const[a,e0,e1]of[[74,34,-6],[92,34,8],[112,30,-14],[134,28,-24]])M([C(s*(a-10),e0+14,l-.01),C(s*(a-2),(e0+e1)/2+6,l+.02),C(s*(a+4),e1,l-.03)],.18,.055,{strie:.26});return}for(const s of[1,-1])for(const[a,e0,e1]of[[78,30,-22],[98,28,-30],[122,26,-40]])M([C(s*(a-16),e0+22,l+.03),C(s*(a-4),(e0+e1)/2+10,l+.05),C(s*(a+4),e1,l-.02)],.2,.075,{strie:.28})};
+ let st;
+ if(m.curl>.35){st="boucles";const lo=!!m.long,v=mix(.1,.42,V2);calotte(.06+v*.55,frange?.85:1.16,.84,-.35,.09,null);
+  // boules de pâte serrées, plus grosses au-dessus
+  const al=hasard(5),g=(1+sqrt(5))/2,nb=Math.round(mix(190,165,V2));for(let i=0;i<nb;i++){const y=1-1.42*(i+.5)/nb,a=(i/g%1)*360-180,el=Math.asin(cl(y,-1,1))*180/PI,q=C(a,el,.05+v*.85+.04*al()),r=mix(.125,.165,al())+.07*v,vis=q[2]>.1&&hypot(q[0]/.8,(q[1]+.1)/(frange?.86:1.1))<1;if(vis||el<-24&&abs(a)<72)continue;p.plus(bouclette(q,r,i%2?1:-1,al()*TAU),.035)}
+  if(lo){const bt=max(-2.9,m.long.bot*1.05-.1),L=[];for(const s of[1,-1]){for(let i=0;i<4;i++)L.push([s*(1.0+.1*i+.02*(i%2)),.5-.12*i,.34-.3*i,bt+[.32,.12,0,.06][i]]);for(let i=0;i<3;i++)L.push([s*(.2+.36*i),.1,-.82+.05*i,bt+.05*i])}
+   L.forEach(([x,y0,z,b],q)=>{const h=y0-b,nt=h/.36,n=Math.round(nt*6),a0=q*1.7,ev=Math.sign(x)*.16;p.plus(meche(Array.from({length:n+1},(_,k)=>{const u=k/n,a=a0+u*nt*TAU*(q%2?1:-1),R=.1*ss(0,.12,u)*mix(1,.8,u);return[x+ev*sin(u*PI*.7)+cos(a)*R,y0-u*h,z+sin(a)*R]}),.125,.115,{prof:u=>mix(.75,1,ss(0,.1,u))*mix(1,.72,u)*sqrt(max(0,1-pow(max(0,u-.93)/.07,2)))+.02,strie:.12,seg:min(64,n),centre:[x,9,z-1]}),.035)})}}
+ else if(m.long||F>.15&&cote>1.27){const lo=!!m.long,on=max(m.onde||0,lo?.22:.1),bt=lo?max(-2.85,m.long.bot*1.08-.1):-.72;st=lo?"long":"carré";calotte(.12,frange?.74:1.02,.8,-.5);
+  // derrière : le rideau
+  for(let i=0;i<7;i++){const a=(i-3)*.27,b=bt+.05*(i%2);M([C(a*60+180,40,.12),[a*1.15,-.2,-1.12],[a*1.28,mix(-.2,b,.6),-1.0],[a*1.2,b,-.85]],.3,.17,{prof:plein,strie:.2})}
+  // de chaque côté de la raie : quatre grands pans qui tombent
+  for(const s of[1,-1]){const r=s>0?14:24;for(let i=0;i<5;i++){const z=[.42,.2,-.08,-.38,-.66][i],x0=[1.0,1.13,1.2,1.15,.98][i]+(lo?.0:.04),b=bt+[.14,.0,.06,.0,.05][i],wv=.13*on,L=.15-b,pts=[C(18+(s>0?-6:2)-i*6,[72,80,84,86,88][i],.16),C(s*(r+24+i*13),[50,58,60,58,52][i],.27+.06*V2),C(s*(62+i*17),[14,16,16,14,10][i],.26)];
+    const nn=lo?(on>.4?6:4):4;for(let j=1;j<=nn;j++){const u=j/nn,y=.15-L*u,fl=lo?.1*sin(PI*u)-.06*u:.5*pow(ss(.4,1,u),1.6);pts.push([s*(x0+fl+wv*sin(u*L*3.6+i*.5)*ss(0,.3,u)),y+(lo?0:.34*pow(ss(.66,1,u),1.4)),z+wv*.7*cos(u*L*3.6+i*.5)*ss(0,.3,u)+(lo&&i<2?.3*ss(.45,.9,u)*ss(1.6,2.2,-bt):0)])}
+    M(pts,[.2,.25,.27,.27,.26][i],[.12,.14,.15,.15,.15][i],{prof:lo?plein:effile,strie:.26,seg:lo?26:20,centre:[0,.1,-.15],k:.04})}}
+  if(frange)for(let i=0;i<6;i++){const a=(i-2.5)*17;M([C(10,84,.12),C(a*.6,56,.2),C(a*.95,34,.17),C(a,[16,13,11,11,13,16][i],.1)],.2,.09,{strie:.22})}
+  else if(!sousCoiffe){// la houppe : trois mèches qui se soulèvent et retombent sur le côté
+   M([C(26,72,.1),C(8,72,.3+.1*V2),C(-16,54,.32+.08*V2),C(-38,32,.2),C(-56,14,.16)],.25,.15,{strie:.3});M([C(34,80,.1),C(4,86,.34+.12*V2),C(-34,66,.36+.08*V2),C(-60,40,.24)],.25,.16,{strie:.3});M([C(24,64,.08),C(30,46,.2),C(48,26,.17),C(64,6,.13)],.2,.11,{strie:.28})}}
+ else if(court){st="ras";calotte(haut<1.17?.045:.085,1.0,.8,-.3,.05);if(haut>=1.17)for(let r=0;r<3;r++)for(let i=0;i<7;i++){const a=(i-3+.5*(r%2))*24;M([C(a,[50,68,82][r],.06),C(a*.9-6,[64,80,94][r],.12),C(a*.8-12,[78,92,106][r],.07)],.16,.06,{strie:.2})}}
+ else if(frange){st="frange";calotte(.12,.78,.82,-.25);oreille(.08);
+  for(let i=0;i<9;i++){const a=(i-4)*40+180;M([C(a*.2,88,.12),C(a,58,.17),C(a,24,.13),C(a,-4,.08)],.27,.1,{strie:.22})}
+  for(let i=0;i<7;i++){const a=(i-3)*20;M([C(14,86,.12+.06*V2),C(a*.6+4,60,.2+.08*V2),C(a*.95,38,.18),C(a-6,[14,17,12,15,11,15,13][i],.1)],.2,.095,{strie:.26})}}
+ else{st=F>.15?"garçonne":"coiffé";const v=.1+.2*V2;calotte(F>.15?.11:.075,F>.15?1.02:.94,F>.15?.8:.86,F>.15?-.32:-.12);oreille(.07);
+  // derrière et dessus : de larges mèches peignées vers l'arrière
+  for(let i=0;i<5;i++)M([C((i-2)*22,72,.12),C((i-2)*30,96,.16),C(180-(i-2)*30,50,.14),C(180-(i-2)*28,8,.08)],.28,.1,{strie:.2});
+  // la raie, puis la vague qui balaie le front d'un côté à l'autre
+  if(!sousCoiffe){const h=.5,u=v*.62;M([C(36,48,.05),C(48,54,.12+.08*h),C(72,44,.13+.1*h),C(94,16,.08)],.24,.12,{strie:.28});M([C(34,60,.06),C(54,70,.14+.08*h),C(92,58,.15+.09*h),C(118,24,.08)],.27,.13,{strie:.28});M([C(36,74,.06),C(70,86,.2),C(130,62,.18),C(150,26,.1)],.28,.13);
+   M([C(42,50,.03),C(22,54,.13+.07*h+u*.7),C(-8,54,.17+.11*h+u*.9),C(-42,44,.17+.1*h+u*.5),C(-76,20,.1)],.21,.14,{strie:.3});
+   M([C(42,60,.04),C(16,67,.16+.09*h+u*.9),C(-22,66,.2+.12*h+u*.9),C(-60,50,.18+.09*h+u*.4),C(-92,20,.1)],.23,.15,{strie:.3});
+   M([C(42,71,.05),C(8,80,.16+.09*h+u*.9),C(-40,76,.2+.1*h+u*.7),C(-82,56,.17+.06*h),C(-110,22,.09)],.24,.15,{strie:.28});
+   M([C(40,82,.06),C(-20,92,.18+.05*h+u*.7),C(-90,76,.18+.05*h),C(-122,50,.15),C(-140,20,.08)],.26,.14,{strie:.26})}}
+ return{p,st}}
 
-  for(const[x,y,r]of[[.05,.06,.036]]){const q=sph(x+.022,y,R+.004),h=new T.Mesh(new T.SphereGeometry(r,18,12),new T.MeshBasicMaterial({color:0xffffff}));h.position.set(...q);h.scale.set(1,1.1,.35);tt.add(h)}
-  // cils : une seule pointe de pâte au coin, pas de poils
-  if(F>.3){const q=sph(s*A*.86,haut(s*.86)+.006,Rl+.014),C=new Pate;C.boudin([V(...q),V(q[0]+s*.055,q[1]+.022,q[2]-.004),V(q[0]+s*.105,q[1]+.062,q[2]-.03)],()=>V(0,.2,1),.02,.018,cil,u=>1-u*.85,8,8);pose(C.mesh(mat(null,{vertexColors:true,roughness:.8}))).castShadow=false}
-  // sourcils : un boudin chacun
-  const Br=new Pate,B=[107,105,70].map(pos),bc=(m.brow?col(m.brow).lerp(chev,.45):chev.clone()).multiplyScalar(L<95?.8:.9),by=max(0,(hu+eye.y+.12)-min(...B.map(q=>q[1])))+.015+.03*F-.015*H,ep=cl(m.browT*(1.05+.2*H-.2*F),.042,.092);
-  const ligne=t=>{const a=B[0],b=B[1],c=B[2],x=mix(mix(a[0]*.97,b[0]*.95,t),mix(b[0]*.95,c[0]*.92,t),t),y=mix(mix(a[1],b[1]+.05+.03*F-.02*H,t),mix(b[1]+.05+.03*F-.02*H,c[1]+.005,t),t)+by;return[x,y]};
-  Br.boudin([0,.2,.4,.6,.8,1].map(t=>{const[x,y]=ligne(t);return V(s*x,y,surf(s*x,y)+.012)}),()=>V(0,0,1),ep,ep*.72,bc,u=>Math.pow(max(0,sin(PI*mix(.12,.97,Math.pow(u,.8)))),.42),26,14);
-  pose(Br.mesh(mat2(null,{vertexColors:true})))}
- /* ----- bouche ----- */
- {const sm=mix(.035,.115,cl(m.smile)),ly=l=>pos(l)[1],gap=m.pts?ss(.1,.3,m.dents)*cl((ly(13)-ly(14))*1.05,.05,.2):.115*ss(.15,.8,m.dents),lv=1+.42*F-.2*H-.15*vieux,hU=m.pts?cl((ly(0)-ly(13))*.95,.025,.11)*(1+.12*F):.066*lv,hL=m.pts?cl((ly(14)-ly(17))*.85,.035,.13)*(1+.1*F):.085*lv,cou=y=>1-y*y,base=u=>my+sm*(u*u-.42),nez=surf(0,my);
-  const uo=u=>base(u)+gap*.42*cou(u)+hU*Math.pow(cou(u),.62)*(1-.2*G(u,.13)+.1*G(abs(u)-.26,.15)),ui=u=>base(u)+gap*.42*cou(u)-.004*cou(u),li=u=>base(u)-gap*.58*Math.pow(cou(u),.8)-.006*cou(u),lo=u=>base(u)-gap*.58*cou(u)-hL*Math.pow(cou(u),.72);
-  const lc=peau.clone().lerp(col(F>.3?[206,44,70]:[186,66,66]),(L<110?.36:.42)*(1-.35*H)+.08*F),lf=lc.clone().multiplyScalar(.6);
-  const sf=(x,y)=>surf(x,y);const levre=(o,i,bul,sg)=>{const g=nappe(56,16,(u,w)=>{const U=u*2-1,y=mix(o(U),i(U),w),x=U*mw*(1+.03);return[x,y,sf(x,y)+.004+bul*Math.pow(sin(PI*mix(.02,.86,w)),.8)*Math.pow(cou(U),.5)+.012*cou(U)]},(u,w)=>lc.clone().lerp(peau,.55*(1-ss(0,.16,w))).lerp(lf,ss(.7,1,w)*.8));let z=0;const n=g.attributes.normal;for(let k=0;k<n.count;k++)z+=n.getZ(k);if(z<0){g.index.array.reverse();g.computeVertexNormals()}add(g,mat(null,{vertexColors:true,roughness:.62,specularIntensity:.6,side:T.DoubleSide}))};
-  if(gap>.02){const d=toile(512,(g,n)=>{g.fillStyle="#5b1420";g.fillRect(0,0,n,n);const e=g.createRadialGradient(n/2,n*1.02,10,n/2,n*1.02,n*.3);e.addColorStop(0,"#d86a6e");e.addColorStop(1,"#5b142000");g.fillStyle=e;g.fillRect(0,0,n,n);const h=n*.66,a=g.createLinearGradient(0,0,0,h);a.addColorStop(0,"#e4d6cb");a.addColorStop(.3,"#fffaf2");a.addColorStop(1,"#fffdf8");g.fillStyle=a;g.fillRect(0,-20,n,h+20)});
-   const g=nappe(48,10,(u,w)=>{const U=(u*2-1)*.985,x=U*mw,y=mix(ui(U)+.012,li(U)-.012,w);return[x,y,sf(x,y)+.012*cou(U)]});const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));let z=0;const n=g.attributes.normal;for(let k=0;k<n.count;k++)z+=n.getZ(k);if(z<0){g.index.array.reverse();g.computeVertexNormals()}add(g,mat(null,{map:d,roughness:.6}))}
-  levre(uo,ui,.05*lv);levre(lo,li,.064*lv);
-  if(gap<=.02)add(tube(Array.from({length:15},(_,i)=>{const U=i/7-1,x=U*mw*1.03,y=base(U)-.004;return[x,y,sf(x,y)+.034*Math.pow(cou(U),.5)+.012]}),.0125,null).geometry,mat(lf.clone().multiplyScalar(.55),{roughness:.7}));}
- /* ----- lunettes ----- */
- if(m.lunettes){const u={A:.32,B:.27,p:.68,dx:0,dy:-.075,e:.05,col:[30,27,32],...m.lunettes},lc=.3*u.col[0]+.59*u.col[1]+.11*u.col[2],ex=max(eye.x+u.dx,.4),A=cl(u.A*.98,.25,ex-.055),B=cl(u.B*.9,.14,.33),r=cl(u.e*.62,.015,.038),fin=r<.019,
-   g=mat(u.col,fin||lc>120?{roughness:.22,metalness:.75,clearcoat:1,envMapIntensity:1.6}:{roughness:.2,clearcoat:1}),y0=eye.y+u.dy*STY-.01,f=x=>pw(x,u.p),z=max(surf(ex,y0+B*.8),surf(ex,y0-B),surf(.1,y0+.05)+.02,surf(ex,eye.y)+.1)+.05;
-  for(const s of[1,-1]){const an=(a,k=1)=>V(s*ex+f(cos(a))*A*k,y0+f(sin(a))*B*k,z-.1*max(0,s*f(cos(a)))**1.5*k),fx=s*(ex+A);
-   add(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:64},(_,i)=>an(i/64*TAU)),true),150,r,14,true),g);
-   const vr=add(nappe(48,10,(w,q)=>{const p=an(w*TAU,q);return[p.x,p.y,p.z+.014*(1-q*q)]}),new T.MeshPhysicalMaterial({color:u.noir?col((u.verre||[24,20,28]).map(x=>x*.55)):0xffffff,transparent:true,opacity:u.noir?.93:.09,roughness:.03,clearcoat:1,envMapIntensity:2.4,side:T.DoubleSide,depthWrite:false}));vr.castShadow=!!u.noir;
-   // reflet en biais sur le verre
-   for(const[a,b]of[[-.5,-.22],[-.12,-.03]]){const h=new T.Mesh(nappe(4,12,(q,w)=>{const yy=mix(.72,-.72,w),xx=mix(a,b,q)+yy*.35;return[s*ex+xx*A,y0+yy*B,z+.02-.1*max(0,s*xx)**1.5]}),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:u.noir?.16:.2,side:T.DoubleSide,depthWrite:false}));h.renderOrder=3;tt.add(h)}
-   // charnière, branche et plaquette
-   const yh=y0+B*.5,ch=add(new T.SphereGeometry(1,16,12),g);ch.scale.set(r*1.5,r*1.7,r*1.5);ch.position.set(fx,yh,z-.1);
-   add(new T.TubeGeometry(new T.CatmullRomCurve3([V(fx,yh,z-.1),V(s*max(ex+A+.02,.97),yh+.005,z-.32),V(s*1.03,yh-.03,-.05)]),24,r*.95,12),g);
-   const pl=add(new T.SphereGeometry(1,16,12),mat([240,235,230],{transparent:true,opacity:.55,roughness:.2}));pl.scale.set(.018,.045,.022);pl.position.set(s*(ex-A-.0+.005),y0-B*.25,z-.06)}
-  const yp=y0+B*.3;add(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(A-ex,yp,z),V(0,yp+.075,z+.04),V(ex-A,yp,z)),20,r*.95,12),g)}
- poils(m,v,pose,al,barbeK,poilu,barbe);if(!voile)cheveux(m,v,pose,al,chev);if(m.coiffe)coiffe(m,v,pose,S);
- tt.rotation.set(.02,-.17,.025);corps(m,v,S,pose,peau,rouge,ombre,matPeau);return S}
+/* ---------- Barbe, moustache et sourcils ---------- */
+function pilosite(m,t,tt){const M=max(m.beard,m.bouc,m.mous);if(M<=.36)return null;const p=new Pate([-1.25,t.chin-1.25,-.55,1.25,.15,1.6],.024),plein_=m.beard>.36,menton=max(m.beard,m.bouc)>.36,{my,mw,chin}=t,ep=.075+.05*cl(max(m.beard,m.bouc));
+ if(menton){const lx=plein_?9:.36;p.zone([-1.15,chin-.3,-.3,1.15,0,1.2],(d,x,y,z)=>{const g=tt.p.en(x,y,z);if(g>8)return d;const a=abs(x),h=mix(my+.0,-.2,ss(.38,.95,a)),b=hypot(x/(mw*1.12),(y-my+.03)/(tt.bouche?tt.bouche.hh+.045:.1)),r=max(max((y-h)*.8,(1-b)*.12),max(a-min(lx,.93),-.0-z)),q=ss(.0,.2,-r),pli=.032*q*pow(abs(cos((x*(1+.3*(y-chin)))*11)),.7);return smin(d,-smin(-(g-mix(.012,ep,q)-pli),-r,.05),.03)},0);
+  if(m.barbeL>.18){const L=min(.95,m.barbeL+.1),n=plein_?7:3;for(let i=0;i<n;i++){const u=n>1?i/(n-1)*2-1:0,x=u*(plein_?.62:.2),y=chin+.12+.34*u*u,z=max(.2,tt.surf(x,max(y,chin+.1)))+.02;p.plus(meche([[x,y+.1,z-.05],[x*.95,y-.12,z+.06],[x*.75,mix(y,chin-L,.6),.62],[x*.45,chin-L*(1-.4*u*u),.6]],.21,.13,{strie:.25,centre:[0,-1,0]}),.06)}}}
+ if(max(m.mous,m.beard*.8)>.34)for(const s of[1,-1]){const P=(x,y,h)=>[s*x,y,tt.surf(s*x,y)+h],y0=mix(t.ny-t.nr*.8,my+.05,.55);p.plus(meche([P(.0,y0+.01,.0),P(mw*.4,y0+.012,.035),P(mw*.85,y0-.015,.025),P(mw*1.3,y0-.055,.0)],.085,.062,{strie:.2,centre:[0,-.6,-.5],prof:u=>sqrt(max(0,sin(PI*mix(.2,.98,u))))+.03,sillons:1.5}),.035)}
+ return p}
+function sourcils(m,t,tt){const p=new Pate([-.95,.1,.3,.95,.85,1.35],.0165);for(const s of[1,-1]){const x0=t.ex-.2,x1=t.ex+.27,P=(u,y,h)=>{const x=s*mix(x0,x1,u);return[x,y,tt.surf(x,y)+h]},b=t.by;p.plus(meche([P(0,b-.015,.012),P(.35,b+.035,.022),P(.7,b+.03,.02),P(1,b-.05,.004)],mix(.045,.088,cl((t.bt-.03)/.06)),.045,{strie:.1,centre:[0,-.3,-.6],sillons:1.5,prof:u=>pow(max(0,sin(PI*mix(.16,.97,pow(u,.85)))),.45)+.02}),.02)}return p}
 
-/* ---------- Barbe et moustache, par petites mèches ---------- */
-function poils(m,v,pose,al,K,poilu,c){if(poilu<=.36)return;const{tete,surf,my,mw,nzY}=v,M=new Pate,o=V(),dehors=p=>o.set(p.x,(p.y+.3)*.8,p.z).normalize().clone(),plein=max(m.beard,m.bouc)>.36,gros=.05+.05*cl(max(m.beard,m.bouc)),ton=()=>c.clone().multiplyScalar(mix(.86,1.1,al()));
- if(plein){// la masse : une couche de pâte posée sur la mâchoire, au bord arrondi
-  pose(new T.Mesh(nappe(200,120,(u,w)=>{const a=mix(.42,1,w)*PI,b=mix(.12,.88,u)*TAU,q=tete(sin(a)*sin(b),cos(a),-sin(a)*cos(b)),k=q[1]>my+.03&&abs(q[0])<mw*1.3?0:K(...q),n=dehors(V(...q)),h=-.05+(.05+gros)*Math.pow(ss(.12,.75,k),.6);return[q[0]+n.x*h,q[1]+n.y*h,q[2]+n.z*h]},()=>c),mat2(null,{vertexColors:true,side:T.DoubleSide})));
-  // et de gros coups de spatule par-dessus
-  const vus=[];for(let i=0;i<2600&&vus.length<90;i++){const a=mix(.55,.96,al())*PI,b=mix(.2,.8,al())*TAU,q=tete(sin(a)*sin(b),cos(a),-sin(a)*cos(b));if(q[1]>my-.02&&abs(q[0])<mw*1.3||K(...q)<.7)continue;const p=V(...q);if(vus.some(x=>x.distanceTo(p)<.155))continue;vus.push(p);const n=dehors(p),l=mix(.2,.28,al()),t=V(-p.x*.45+(al()-.5)*.2,-1,-.1).projectOnPlane(n).normalize();
-   M.boudin([p.clone().addScaledVector(n,gros*.5).addScaledVector(t,-l*.35),p.clone().addScaledVector(n,gros+.035).addScaledVector(t,l*.2),p.clone().addScaledVector(n,gros*.75).addScaledVector(t,l*.75)],()=>n,.088,.05,ton(),goutte,12,10)}}
- // longue barbe : de grosses mèches qui descendent du menton, en pointe
- if(m.barbeL>.18&&plein){const Lg=min(.95,m.barbeL+.08),lr=m.beard>.36?.56:.26,nb=m.beard>.36?15:7;for(let r=0;r<2;r++)for(let i=0;i<nb;i++){const x=((i+.5+(r?.5:0))/nb*2-1)*lr,a=min(1,abs(x)/lr),y=-v.CH*.92+.4*(x/.62)**2+r*.05,z=surf(x,max(y,-v.CH*.96))-.02+.05*r,bas=-v.CH-Lg*(1-.6*a*a)*mix(.72,1,al())*(r?.8:1);if(bas>y-.1)continue;const w=.03*Lg,o1=al()*TAU;
-  M.boudin([0,.25,.5,.75,1].map(t=>V(mix(x,x*.45,t*t)+w*sin(t*4+o1),mix(y,bas,t),mix(z,.6+.14*(1-a),ss(0,1,t))+.08*sin(PI*t)*(1-a))),()=>V(x*.7,0,1).normalize(),.115,.085,ton(),goutte,20,12)}}
- if(max(m.mous,m.beard*.8)>.34)for(const s of[1,-1])for(const[k,e]of[[0,1],[1,.8]]){// moustache : deux gros boudins par côté
-  const P=(X,Y,h)=>V(s*X,Y,surf(s*X,Y)+h),y0=mix(nzY-.15,my+.1,.62)-k*.035,x1=mw*(k?.92:1.08);M.boudin([P(.012,y0+.012,.03),P(x1*.35,y0+.022,.055),P(x1*.72,y0-.02,.045),P(x1,y0-.085-k*.02,.018)],()=>V(0,0,1),.066*e,.052*e,ton(),u=>Math.pow(max(0,sin(PI*mix(.22,1,Math.pow(u,.9)))),.5),18,12)}
- pose(M.mesh(mat2(null,{vertexColors:true})))}
+/* ---------- Couvre-chefs : ils se posent par-dessus la tête et les cheveux ---------- */
+function couvre(m,t,tt,ch){const c=m.coiffe,p=new Pate([-2.05,-2.6,-2.05,2.05,2.4,2.05],.036),sol=(x,y,z)=>min(tt.p.en(x,y,z),ch?ch.p.en(x,y,z):9),bas=cl(c.bas*.95,.5,.72),bord=z=>mix(bas,.05,ss(.6,-1,z)),q=[];
+ const dome=(e,bd=bord,dy=0)=>p.zone([-1.6,-.4,-1.7,1.6,2.1,1.6],(d,x,y,z)=>{const g=min(sol(x,y-dy*ss(.4,1.2,y),z),hypot(x/1.06,(y-.32-dy)/1.06,(z+.1)/1.1)-1);return smin(d,-smin(-(g-e),y-bd(z),.05),.03)},0);
+ if(c.t==="casquette"){dome(.12);p.plus([(x,y,z)=>{const u=hypot(x/.74,(z-.72)/.92),h=bas+.09-.12*x*x-.16*ss(1.0,1.65,z);return max(abs(y-h)-.028,(u-1)*.74)},[-.76,bas-.25,.75,.76,bas+.2,1.68]],.05).plus(oeuf(0,1.47,-.1,.075,.05,.075),.03)}
+ else if(c.t==="bonnet"){dome(.11,bord,.1);p.zone([-1.6,-.3,-1.7,1.6,1.3,1.6],(d,x,y,z)=>{const g=min(sol(x,y,z),hypot(x/1.06,(y-.32)/1.06,(z+.1)/1.1)-1),h=bord(z),a=Math.atan2(x,z);return smin(d,-smin(-(g-.21-.045*abs(cos(a*13))),-(abs(y-h-.14)-.17),.09),.03)},0)}
+ else if(c.t==="chapeau"){dome(.1);p.plus([(x,y,z)=>{const r=hypot(x,(z+.08)*.94),R=mix(1.16,.98,ss(.5,1.8,y));return -smin(-(r-R),-(abs(y-1.15)-.62),.14)},[-1.2,.4,-1.4,1.2,1.85,1.25]],.06);
+  p.plus([(x,y,z)=>{const r=hypot(x*.96,z+.05),h=bas+.04+.12*pow(cl((r-1)/.7),2)*abs(x)/max(r,.1)-.05*z/2;return max(abs(y-h)-.035,r-1.68)},[-1.76,bas-.2,-1.78,1.76,bas+.35,1.7]],.09)}
+ else if(c.t==="turban"){dome(.16);for(let i=0;i<5;i++)for(const s of[1,-1]){const y=bas+.1+i*.19,r=1.2-.05*i-.018*i*i;p.plus(meche([[0,y+.14-.03*i,r-.02],[s*r*.62,y+.03,r*.78],[s*r*1.0,y-.0,-.08],[s*r*.6,y+.0,-r*.95],[0,y+.05,-r*1.12]],.17,.13,{strie:.18,centre:[0,y,0],prof:()=>1}),.05)}}
+ else{const w=min(bas+.1,.8);p.zone([-1.5,-1.9,-1.7,1.5,1.8,1.5],(d,x,y,z)=>{const g=min(tt.nu.en(x,y,z),hypot(x/1.05,(y-.25)/1.1,(z+.12)/1.08)-1),v=(hypot(x/.8,(y+.18)/(y>-.18?w+.18:1.02),(z-1.0)/.95)-1)*.75,pli=.014*sin(x*5+y*6)+.012*sin(z*7-y*5);return smin(d,-smin(-(g-.12-pli),v,.09),.05)},0);
+  p.plus([(x,y,z)=>{const a=Math.atan2(x,z),h=cl((-.75-y)/1.4),R=mix(.86,1.42,pow(h,.8))+.04*h*sin(a*6+y*3)+.03*h*sin(a*11-y*2);return max((hypot(x,z*1.18+.1)-R)*.8,max(y+.72-.35*ss(.1,-.6,z)-.0,-2.05-y-.32*cos(a)*pow(h,.5)))},[-1.65,-2.5,-1.45,1.65,-.4,1.45]],.16).moins([(x,y,z)=>(hypot(x/.74,(y+.4)/.92,(z-1.05)/.75)-1)*.7,[-.8,-1.35,.3,.8,.5,1.7]],.1)}
+ return p}
 
-/* ---------- Cheveux, mèche par mèche ----------
-   Tout se repère par (th, s) : th = angle autour du visage ; s = 0 à la racine du front, 1 sur la silhouette, 2 derrière la tête */
-function cheveux(m,v,pose,al,chev){if(!m.out.some(x=>x>1.02))return;const{tete,F,H}=v,CHv=v.CH,vag=max(cl(m.onde||0),m.long?cl(m.curl):0);if(m.coiffe)m={...m,out:m.out.map((x,i)=>{const s=sin(i/N*TAU);return s>.25?(x>0||m.long?1.03:0):x})};m={...m,out:m.out.map((x,i)=>{let a=0,n=0;for(let d=-5;d<=5;d++){const y=m.out[(i+d+N)%N];if(y>0){a+=y;n++}}return x>0?a/n:0})};const curl=m.curl,sombre=chev.clone().multiplyScalar(.8),clair=chev.clone().lerp(col(m.hair.map(x=>min(255,x*1.35+22))),.6);
- const bord=th=>hypot(...tete(cos(th),sin(th),0)),epais=th=>max(0,at(m.out,th)-bord(th))*.85,bas0=max(...[.41,.5,.59].map(a=>at(m.line,PI*a)))<.7,racine=th=>{let l=at(m.line,th);if(bas0)l=mix(l,min(.95,.56/max(.4,sin(th))),ss(.35,.6,sin(th)));return min(.97,l*(1-.12*max(0,sin(th)))/bord(th))};
- const ep=Array.from({length:19},(_,i)=>epais(PI*i/18)),moy=ep.reduce((a,b)=>a+b)/19;
- const lng=!!m.long,basTh=lng?-.35:epais(-.12)>.13?-.28:-.06;
- const Hs=(th,s,lift=0)=>{s=min(s,1.93);const r0=racine(th);let r,z;if(s<=1){r=mix(r0,1,pw(s,.8));z=sqrt(max(0,1-r*r))}else{r=cos((s-1)*PI/2);z=-sin((s-1)*PI/2)}
-  const q=tete(cos(th)*r,sin(th)*r,z),t=max(.04,min(.8,epais(th))*(lng?1:.3+.7*ss(0,.75,min(th-basTh,PI-basTh-th)))),h=(s<1?mix(min(.12,.45*t)+.3*t*max(0,sin(th))**2,t,ss(.1,1,s)):mix(t,min(t,.3),ss(1,2,s)))*ss(-.12,.22,s)+lift,n=hypot(...q)||1;return V(q[0]+q[0]/n*h,q[1]+q[1]/n*h,q[2]+q[2]/n*h)};
- const o=V(),dehors=p=>o.set(p.x,p.y*.9,p.z+.15).normalize().clone(),mt=mat2(null,{vertexColors:true,sheenColor:clair});
- // masse sous les mèches : évite de voir le crâne
- pose(new T.Mesh(nappe(200,90,(u,w)=>{const th=mix(basTh,PI-basTh,u),p=Hs(th,mix(.075,2,w),lng?-.035:mix(.0,-.035,cl(moy*4)));return[p.x,p.y,p.z]},()=>sombre),mat2(null,{vertexColors:true,side:T.DoubleSide})));
- const court=moy<.22&&!lng;const M=new Pate,meche=(pts,w,e=.62,pr=goutte,seg)=>(d=>d<w*1.3||pts.length<8&&pts.reduce((l,p,i)=>i?l+p.distanceTo(pts[i-1]):0,0)>d*1.45)(pts[0].distanceTo(pts.at(-1)))?0:M.boudin(pts,dehors,w,w*e,chev.clone().multiplyScalar(mix(.88,1.1,al())),pr,seg||(pts.length>8?34:22),14,court?.12:.3),large=u=>ss(-.02,.1,u)*mix(.86,1.05,sin(PI*u))*Math.pow(max(0,1-ss(.6,1.0,u)*.5-ss(.93,1.02,u)*.5),.8);
- const onde=(t,k,a)=>sin(t*k+a);
- if(curl>.35){// boucles serrées
-  const n=Math.round(mix(120,190,cl(moy*2.2))),g=(1+sqrt(5))/2;for(let i=0;i<n;i++){const th=mix(basTh,PI-basTh,(i/g)%1),s=mix(.03,1.55,Math.pow((i+.5)/n,.8)),c=Hs(th,s,mix(-.03,.03,al())),d=dehors(c),r=mix(.085,.12,al())*mix(.62,1,cl(moy*3)),x=V(al()-.5,al()-.5,al()-.5).cross(d).normalize(),y=d.clone().cross(x),a0=al()*TAU,tr=mix(1.1,1.5,al());
-   M.boudin(Array.from({length:10},(_,k)=>{const u=k/9,a=a0+u*tr*TAU,q=r*mix(1,.3,u);return c.clone().addScaledVector(x,cos(a)*q).addScaledVector(y,sin(a)*q).addScaledVector(d,mix(-.02,.1,u))}),()=>d,r*.58,r*.55,chev.clone().multiplyScalar(mix(.86,1.12,al())),u=>ss(0,.08,u)*mix(1,.8,u)*(1-ss(.9,1.02,u)),22,9)}
-  // boucles longues : de gros ressorts de pâte, de chaque côté et derrière
-  if(lng){const bot=m.long.bot*.95,W=(k,y)=>{const a=m.long.w[k],f=cl((y+.05)/(m.long.bot+.05))*(a.length-1),i=min(a.length-2,Math.floor(f));return mix(a[i],a[i+1],f-i)};
-   for(const[nb,z0,x0]of[[15,.16,.9],[15,-.14,.96],[20,-.45,.12]])for(let i=0;i<nb;i++){const sd=i%2?1:-1,f=(i+.5*al())/nb,y1=z0>-.3?mix(.45,.1,al()):mix(.3,-.2,al()),h=(y1-bot)*mix(.72,1,al()),w=max(1.08,W(sd>0?0:1,mix(y1,bot,.5))),x=mix(x0,w,z0>-.3?(Math.floor(i/2)+.5)/(nb/2):f),z=z0+(al()-.5)*.16,a0=al()*TAU,r=mix(.075,.125,al()),to=h/mix(.25,.36,al());
-    M.boudin(Array.from({length:Math.round(to*7)+3},(_,k,a=k/(Math.round(to*7)+2))=>V(sd*(x+.05*sin(a*3+a0))+cos(a0+a*to*TAU)*r,y1-a*h,z+sin(a0+a*to*TAU)*r)),()=>V(sd*.5,0,.9).normalize(),.074,.068,chev.clone().multiplyScalar(mix(.86,1.12,al())),u=>ss(-.02,.06,u)*mix(1,.72,u)*(1-ss(.94,1.01,u)),Math.round(to*13)+8,9)}}
- }else{
-  const ra=th=>at(m.line,th),haut=ra(PI/2),gau=ra(PI*.68),dro=ra(PI*.32),frange=max(ra(PI*.41),haut,ra(PI*.59))<.7,cote=gau>dro?1:-1,thp=PI/2+cote*(F>.3||lng?.16:.3),mi=lng||(epais(-.12)>.13&&F>.2),fin=cl((.3-moy)/.2),wv=.012+.07*vag;
-  if(mi){// cheveux qui tombent de chaque côté de la raie
-   const bot=lng?m.long.bot*.86:-.55,W=(k,y)=>{if(!lng)return 1.02+epais(-.1);const a=m.long.w[k],f=cl((y+.05)/(m.long.bot*.86+.05))*(a.length-1),i=min(a.length-2,Math.floor(f));return mix(a[i],a[i+1],f-i)};
-   for(const sd of[1,-1]){const k=sd>0?0:1,fT=sd>0?-.12:PI+.12;for(let c=0;c<2;c++)for(let i=0;i<6+c;i++){const s=(i+.25+al()*.35)/(6+c)*1.72+.015,h=.015+c*.06,pts=[],a0=al()*TAU,den=mix(.95,1,al());
-     for(let j=0;j<=6;j++){const t=j/6,th=mix(thp+sd*.05,fT,Math.pow(t,.85));if(frange&&s<.3&&j>3)break;pts.push(Hs(th,s+.05*sin(t*3+a0)*(1-t)+(1-t)*.12*(s<.5?1:0),h+.012*al()))}
-     if(!(frange&&s<.3)){const p=pts.at(-1),zf=s<1?mix(.34,.05,s):mix(.05,-.55,(s-1)/.75),dev=lng&&s<.95?ss(1.7,2.1,-m.long.bot):0,fond=bot*mix(.9,1.1+.14*dev,al())+(s<.35?.1:0);const nj=vag>.1?14:5,gr=i*.42+c*.8+sd*.5,tours=(p.y-fond)*mix(.8,1.15,vag)*TAU*.8,am=(.012+.125*vag)*(lng?1:.3);for(let j=1;j<=nj;j++){const t=j/nj,y=mix(p.y,fond,t),wd=W(k,y)*mix(.82,1,min(1,s+.35))-c*.05,rent=ss(.65,1,t)*.13;pts.push(V(sd*(mix(abs(p.x),wd,ss(0,.6,t))-(lng?rent*(1-1.5*ss(.5,1.2,s))*(1-.6*vag):-.36*Math.pow(ss(.45,1,t),1.6))+.05*vag*ss(.2,.6,t)+am*ss(0,.3,t)*onde(t,tours,gr)),y+(lng?0:.2*Math.pow(ss(.7,1,t),1.5)),mix(p.z,zf,ss(0,.7,t))+dev*ss(-CHv-.05,-CHv-.5,y)*(.75-zf)*.95+am*.9*ss(0,.3,t)*cos(t*tours+gr)))}}
-     meche(pts,mix(.2,.255,al()),.56,large)}}
-   if(lng)for(let c=0;c<2;c++)for(let i=0;i<8;i++){const X=((i+.3+al()*.4)/8*2-1),k=X>0?0:1,f=bot*mix(.86,1,al()),a0=al()*TAU;const nq=vag>.1?14:4,gr=Math.floor(i/3)*.9+c;meche(Array.from({length:nq+1},(_,j)=>{const t=j/nq,Y=mix(.2,f,t);return V(X*W(k,Y)*(.93-c*.06)+wv*onde(t,vag>.1?(.2-f)*4:9,vag>.1?gr:a0),Y,-.3-c*.1-.2*sqrt(max(0,1-X*X)))}),mix(.24,.3,al()),.55,large)}
-   if(!frange&&epais(PI/2)>.1&&!m.coiffe)for(let i=0;i<4;i++){const f=i/3,d=-cote;meche([0,.2,.42,.64,.84,1].map(t=>Hs(thp+d*(mix(-.12,.05,f)+mix(1.02,.8,f)*Math.pow(t,1.15)),mix(mix(.62,1.15,f),mix(.02,.42,f),Math.pow(t,.8)),.05+mix(.13,.2,f)*sin(PI*Math.pow(t,.75))-.03*t)),mix(.17,.2,al()),.7)}
-   if(frange)for(let i=0;i<8;i++){const th=mix(.4,PI-.4,(i+.5+(al()-.5)*.4)/8),a=al()*.12;meche([0,.3,.6,.85,1].map(t=>Hs(mix(thp,th,ss(0,.75,t)),mix(1.0,(-.34*racine(th)-a*.7)*ss(.35,.85,sin(th))+.06*(1-ss(.35,.85,sin(th))),t),.045+.05*sin(PI*t))),mix(.175,.21,al()),.56,large)}
-  }else if(frange){// frange et coupe au bol déstructurée
-   for(let r=0;r<3;r++)for(let i=0;i<10;i++){const th=mix(-.3,PI+.3,(i+.5*(r%2)+.25+al()*.3)/10),d=mix(1.75,.6,r/2),e=mix(.25,-.12,r/2)-al()*.09;meche([0,.3,.6,.85,1].map(t=>Hs(th+(thp+cote*.35-th)*.72*Math.pow(1-t,1.3)+(.05+.07*vag)*sin(t*(4+3*vag)+(vag>.1?Math.floor(i/3)*1.2:i)),mix(d,e,t),.03+.055*sin(PI*t)+r*.015)),mix(.18,.23,al()),.58)}
-  }else{// coiffé vers l'arrière et sur le côté, volume devant
-   const rg=court?5:4,nb=court?15:10,vol=cl((ep[9]-.1)*1.6,0,.5);
-   for(let r=rg-1;r>=0;r--)for(let i=0;i<nb;i++){const u=(i+al())/nb,th=mix(basTh+.12,PI-basTh-.12,(i+.5*(r%2)+.2+al()*.35)/nb),dv=ss(.25,.75,sin(th)),s0=mix(-.02,1.3,r/(rg-1))+al()*.07,lg=min(court?.45:mix(1.0,1.3,al()),(1.88-s0)*1.2),bal=-cote*(court?mix(.04,.22,dv):mix(.35,1.15,dv));
-    const br=court?1:mix(-.35,1,ss(-.12,.12,(thp-th)*cote)),cs=ss(.1,.75,abs(cos(th))),b2=mix(bal*br,(cos(th)>0?-1:1)*(court?.22:.42),cs),lv=(court?.03:.05+.13*vol*dv*(s0<.35?1:.3))*mix(.6,1.2,al());
-    const fin2=Hs(th+b2,s0+lg*(1-.5*cs)),dg=cl(Hs(th,s0).distanceTo(fin2)/1.3);meche([0,.25,.5,.75,1].map(t=>Hs(cl(th+b2*t,basTh-.14,PI-basTh+.14)+wv*1.3*onde(t,7,vag>.1?Math.floor(i/3)*1.3+r:i),s0+lg*t*(1-.5*cs),lv*dg*sin(PI*mix(.12,.86,t))+.006)),court?mix(.095,.12,al())*mix(.75,1,cl(moy*5)):mix(.17,.22,al()),court?.45:.7)}}
- }
- pose(M.mesh(mt))}
+/* ---------- Le personnage ---------- */
+export function buste(m){m={...DEF,...m};if(m.sans)for(const k of m.sans)k==="barbe"?m.beard=m.bouc=m.mous=0:m[k]=k==="coiffe"?null:false;if(m.teint){const f=1.11**m.teint;m.skin=m.skin.map((x,i)=>cl(x*f+(f>1?(f-1)*[6,14,18][i]:0),20,252))}if(m.genre>0)m.beard=m.bouc=m.mous=0;
+ const S=new T.Group,hd=new T.Group,t=traits(m),{F,H,vieux}=t,tt=tete(m,t),voile=m.coiffe?.t==="voile",ch=voile?null:coiffure(m,t,tt),co=m.coiffe?couvre(m,t,tt,ch):null,po=pilosite(m,t,tt),so=sourcils(m,t,tt),tas=[tt.p,ch?.p,co,po].filter(Boolean);S.add(hd);
+ const pose=(g,mt,ou=hd)=>{const o=new T.Mesh(g,mt);o.castShadow=o.receiveShadow=true;ou.add(o);return o},uni=(c,o)=>new T.MeshPhysicalMaterial({color:c,roughness:.5,...o});
+ // peau : base chaude, joues, nez et oreilles roses
+ const Lp=lumi(m.skin),peau=col(m.skin.map((x,i)=>x*[1.0,.985,.96][i])),rose=peau.clone().lerp(col([mix(196,235,ss(90,190,Lp)),mix(56,74,ss(90,190,Lp)),mix(42,68,ss(90,190,Lp))]),mix(.34,.62,ss(105,195,Lp))),levre=peau.clone().lerp(col(F>.3?[205,52,66]:[190,72,66]),F>.3?.62:.42),chaud=peau.clone().lerp(col([255,196,150]),.18);
+ const barbe=col(m.poil||m.hair),naiss=max(m.beard,m.bouc,m.mous)>.12&&!po,g=(x,y,a,b,r)=>exp(-((x-a)**2+(y-b)**2)/(r*r)),tmp=new T.Color;
+ const teinte=(x,y,z)=>{tmp.copy(peau);const a=abs(x);if(z>0){tmp.lerp(chaud,g(a,y,.3,.6,.5)*.6);tmp.lerp(rose,cl(g(a,y,.6+t.joue*.5,-.44,.27)*.85+g(0,y,0,t.ny,.19)*ss(.85,1.05,z)*.75+g(0,y,0,t.chin+.12,.18)*.22));
+   if(!tt.bouche){const d=(y-tt.trait(x))/.075;tmp.lerp(levre,exp(-d*d)*ss(t.mw*1.02,t.mw*.6,a)*.85)}else tmp.lerp(levre,ss(.06,.0,abs(max(y-tt.bouche.haut(x),(hypot(x/tt.bouche.mw,(y-tt.bouche.haut(0))/tt.bouche.hh)-1)*tt.bouche.hh)))*(.5+.3*F));
+   if(naiss){const h=mix(t.my+.05,-.25,ss(.35,.95,a));tmp.lerp(barbe,ss(h+.08,h-.12,y)*.3+g(0,y,0,t.my+.13,.1)*ss(t.mw*1.2,t.mw*.6,a)*.22)}}
+  if(a>.97&&y<.25&&y>-.5)tmp.lerp(rose,.45);return tmp};
+ pose(ombres(tt.p.surface(),tas,teinte,1),matiere({roughness:.5,sheen:.35,sheenRoughness:.5,sheenColor:peau.clone().lerp(blanc,.35),clearcoat:.12,clearcoatRoughness:.55}));
+ // cheveux, barbe et sourcils
+ const Lh=lumi(m.hair),clairH=1.04+.12*ss(70,125,Lh)-.18*ss(150,215,Lh),cheveu=(a,mn)=>col(a.map((x,i)=>min(250,x*clairH)*(1+(mn?0:0))+max(0,[46,42,46][i]-x)*.75*ss(70,25,lumi(a)))),cc=cheveu(m.hair),cb=cheveu(m.poil||m.hair),pm=o=>matiere({roughness:.5,sheen:.35,sheenRoughness:.4,clearcoat:.08,clearcoatRoughness:.55,...o});
+ const nuance=(c)=>{const b=c.clone().lerp(blanc,.1);return(x,y,z,a,q)=>tmp.copy(c).lerp(b,ss(-.2,1,q)*.8)};
+ if(ch)pose(ombres(ch.p.surface(),tas,nuance(cc)),pm({sheenColor:cc.clone().lerp(blanc,.4)}));if(po)pose(ombres(po.surface(),tas,nuance(cb)),pm({roughness:.55,clearcoat:.05}));
+ const cs=(m.brow?col(m.brow).lerp(cc,.6):cc.clone()).multiplyScalar(Lh>120?.9:.95);pose(ombres(so.surface(),[so],nuance(cs)),pm({clearcoat:.05}));
+ if(co){const c=col(m.coiffe.col);const cl2=c.clone().multiplyScalar(.45),b=cl(m.coiffe.bas*.95,.5,.72);pose(ombres(co.surface(),[co],m.coiffe.t==="chapeau"?(x,y,z)=>{const r=hypot(x,z);return tmp.copy(c).lerp(cl2,ss(b+.1,b+.13,y)*ss(b+.33,b+.3,y)*ss(1.3,1.24,r))}:nuance(c)),matiere({roughness:.8,sheen:.6,sheenColor:c.clone().lerp(blanc,.4)}))}
+ // yeux : grands, sombres et brillants
+ const ir=m.iris,tex=(()=>{const n=512,c=document.createElement("canvas");c.width=c.height=n;const x=c.getContext("2d"),h=n/2,k=h/.285,R=.168*k,rgb=(f,p=0)=>"rgb("+ir.map(v=>Math.round(cl(v*f+p,0,255))).join()+")";let q=x.createRadialGradient(h,h,0,h,h,h);q.addColorStop(0,"#fff");q.addColorStop(.7,"#fbf7f4");q.addColorStop(1,"#d9c6c0");x.fillStyle=q;x.fillRect(0,0,n,n);
+  q=x.createRadialGradient(h,h+R*.5,R*.1,h,h,R);q.addColorStop(0,rgb(1.7,26));q.addColorStop(.55,rgb(1.05,6));q.addColorStop(1,rgb(.28));x.fillStyle=q;x.beginPath();x.arc(h,h,R,0,TAU);x.fill();x.fillStyle="#0d0809";x.beginPath();x.arc(h,h,R*.6,0,TAU);x.fill();x.fillStyle="#fff";x.beginPath();x.ellipse(h+R*.34,h-R*.42,R*.25,R*.28,0,0,TAU);x.fill();x.globalAlpha=.55;x.beginPath();x.arc(h-R*.38,h+R*.42,R*.12,0,TAU);x.fill();const e=new T.CanvasTexture(c);e.colorSpace=T.SRGBColorSpace;e.anisotropy=8;return e})();
+ const cil=col(m.hair.map(x=>x*.3+6));for(const o of tt.yeux){const e=new T.SphereGeometry(o.R,56,40),uv=e.attributes.uv,p=e.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,.5+(p.getX(i)+o.s*.012)/.57,.5+(p.getY(i)-.0)/.57);const b=pose(e,new T.MeshPhysicalMaterial({map:tex,roughness:.18,clearcoat:.8,clearcoatRoughness:.08,envMapIntensity:.5}));b.position.set(o.x,0,o.z);
+  // trait de cils, qui s'épaissit vers l'extérieur
+  const q=[];for(let i=0;i<=16;i++){const u=mix(-.97,1.0,i/16)*o.s,x=o.x+u*t.ew,h=t.eh*pow(max(0,1-pow(abs(u),2.3)),1/2.1)+t.et*u*o.s;q.push([x,h+.004,o.z+sqrt(max(.001,(o.R+.026)**2-(x-o.x)**2-h*h))])}if(o.s<0){}
+  if(F>.3)q.push([o.x+o.s*(t.ew+.05),t.et+.055,q[16][2]-.02]);const r=.013+.009*F,P=new Pate([o.x-.36,-.2,o.z,o.x+.36,.36,o.z+.42],.0125);P.plus(meche(q,r*1.6,r*1.1,{strie:0,seg:24,prof:u=>mix(.45,1,ss(0,.5,u))*(1-.75*ss(.88,1,u))}),.01);pose(P.surface(),uni(cil,{roughness:.6})).castShadow=false}
+ // intérieur de la bouche
+ if(tt.bouche){const{hh,mw,z0,haut}=tt.bouche,E=(x,y,z,a,b,c,k,o)=>{const e=pose(new T.SphereGeometry(1,40,28),uni(col(k),o));e.position.set(x,y,z);e.scale.set(a,b,c)};pose(nappe(36,14,(u,w)=>{const x=(u*2-1)*mw*1.02;return[x,haut(x)+.05-w*(hh+.12),z0-.2-.75*x*x]}),uni(col([98,24,36]),{roughness:.7,side:T.DoubleSide}));const y=haut(0);pose(nappe(40,10,(u,w)=>{const x=(u*2-1)*mw*.93,a=sqrt(max(0,1-(u*2-1)**2));return[x,haut(x)+.01-w*min(hh*.5,.085)*pow(a,.5),z0-.055-.55*x*x-.02*w]}),uni(col([255,250,242]),{roughness:.3,side:T.DoubleSide}));if(tt.rit>.4)E(0,y-hh*.98,z0-.13,mw*.5,hh*.38,.09,[226,104,108],{roughness:.45})}
+ // boucles d'oreilles
+ if(F>.3&&!voile&&(!ch||!["long","carré"].includes(ch.st)&&!(m.long)))for(const s of[1,-1]){const e=pose(new T.SphereGeometry(.05,24,18),uni(col([255,205,80]),{roughness:.2,metalness:.6}));e.position.set(s*(1.05+t.front),-.42,-.05)}
+ if(m.lunettes)lunettes(m,t,tt,pose,uni);
+ hd.rotation.set(.0,-.12,.02);corps(m,t,S,pose);return S}
 
-/* ---------- Chapeau, bonnet, voile ---------- */
-function coiffe(m,v,pose,S){const{tete,CH,TOP}=v,c=m.coiffe,t=col(c.col),clairT=t.clone().lerp(col([255,255,255]),.45),e=min(c.bas*.93,.76);
- if(c.t==="voile"){const mt=mat2(t,{roughness:.8,sheen:.7,sheenRoughness:.5,sheenColor:clairT,side:T.DoubleSide});
-  // autour du visage puis derrière la tête, avec un ourlet rond au bord
-  const bord=th=>{const s=sin(th);return s>0?mix(.97,e/TOP*1.0,Math.pow(s,1.5)):mix(.97,1.0,-s)};
-  pose(new T.Mesh(nappe(220,90,(u,w)=>{const th=u*TAU,b=bord(th),wx=ss(.12,1,w),r=wx<.4?mix(b,1,wx/.4):cos((wx-.4)/.6*PI/2),z=wx<.4?sqrt(max(0,1-min(1,r)**2)):-sin((wx-.4)/.6*PI/2),q=tete(cos(th)*r,sin(th)*r,z),n=hypot(...q)||1,ourlet=w<.12?sin(w/.12*PI/2):1,pli=.018*sin(th*9+w*7)*ss(.1,.35,w)+.02*sin(th*4-w*9)*ss(.2,.5,w),h=mix(-.02,.085,ourlet)+pli+.05*ss(.3,.7,w);
-   return[q[0]*(1+h/n),q[1]*(1+h/n),q[2]*(1+h/n)+.05*(1-ss(0,.2,w))]},null,1),mt));
-  // drapé sur le cou et les épaules
-  pose(new T.Mesh(nappe(240,90,(u,w)=>{const a=-u*TAU,y=mix(-CH+.32,-CH-1.05,w),R=mix(.8,1.32,ss(.1,1,w))+.05*sin(PI*w),p=(.012+.05*w)*sin(a*7+w*5+sin(a*2)*1.5)+.03*w*sin(a*13-w*4);return[sin(a)*(R+p),y+.1*cos(a)*(1-w)-.12*w*cos(a),cos(a)*(R*.78+p)-.12]},null,1),mt));return}
- const tur=c.t==="turban",cas=c.t==="casquette",tri=c.t==="bonnet"||tur||cas,mt=mat2(t,{roughness:tri?.88:.78,sheen:.8,sheenRoughness:.5,sheenColor:clairT,side:T.DoubleSide,...(tri&&!tur&&!cas?{bumpMap:maille(),bumpScale:3}:{})}),sup=cl(c.haut-1.32,0,cas?.3:.85)*.8;
- // angle du bord : bas sur le front, plus bas derrière
- const be=f=>Math.asin(cl(mix(e/TOP,-.12,ss(.1,1,(1-cos(f))/2)),-.9,.95)),pt=(f,b,h)=>{const q=tete(sin(f)*cos(b),sin(b),cos(f)*cos(b)),n=hypot(q[0],q[2])||1;return[q[0]+q[0]/n*h*cos(b*.7),q[1]+h*ss(0,1,sin(b)),q[2]+q[2]/n*h*cos(b*.7)]};
- const calotte=nappe(200,tur?130:70,(u,w)=>{const f=-u*TAU,b0=be(f),b=mix(b0,PI/2,w),k=ss(0,.5,w);
-  // turban : bandes de tissu enroulées en biais, qui se croisent devant
-  if(tur){const g=(b-b0)/(PI/2-b0),d=abs(sin(f/2)),bande=abs(sin(g*9+cos(f)*1.6*(1-g)+d*1.2)),q=pt(f,b,.09+.24*Math.pow(max(0,sin(PI*mix(.1,.92,g))),.7)+.1*Math.pow(bande,.7)*(1-ss(.8,1,g)));return[q[0],q[1]+sup*k*.75,q[2]]}
-  if(cas){const q=pt(f,b,.09+.05*k);return[q[0],q[1]+(.05+sup*.8)*k,q[2]]}
-  if(tri){const q=pt(f,b,.1+.05*k);return[q[0],q[1]+sup*k*.9,q[2]]}
-  const q0=pt(f,b0,.1),wy=cl(w/.72),ht=.62+sup*.75,rr=w<.72?mix(1,.93,wy):.93*cos((w-.72)/.28*PI/2),y=q0[1]+(w<.72?ht*wy*.93:ht*(.93+.07*sin((w-.72)/.28*PI/2)));return[q0[0]*rr,mix(q0[1],y,1)+(1.0*0),mix(q0[2],-.08,1-rr)]},tur?(u,w)=>{const f=-u*TAU,d=abs(sin(f/2)),b=abs(sin(w*9+cos(f)*1.6*(1-w)+d*1.2));return t.clone().multiplyScalar(mix(.5,1,Math.pow(b,.5)))}:cas?(u,w)=>{const a=abs(((u*6+.5)%1)-.5);return t.clone().multiplyScalar(w<.985&&a<.02+.05*w*w?.62:1)}:null,1);
- {const uv=calotte.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*40,uv.getY(i)*11)}
- pose(new T.Mesh(calotte,tur||cas?mat2(null,{vertexColors:true,roughness:.85,sheen:.5,sheenColor:clairT,side:T.DoubleSide}):mt));
- const fonce=mat2(t.clone().multiplyScalar(tri?.9:.45),{roughness:.85,sheen:.6,sheenColor:clairT});
- // revers côtelé du bonnet, ou ruban du chapeau
- if(cas){// visière bombée, bouton au sommet
-  pose(new T.Mesh(nappe(90,24,(u,w)=>{const s=u*2-1,f=s*1.12,b=w<.5?w*2:2-w*2,q=pt(f,be(f),.085),l=b*.62*Math.pow(max(0,cos(s*PI/2)),.55);return[q[0]*(1+.05*b),q[1]+(w<.5?.02:-.02)+.03-.16*b*s*s-.05*b*b,q[2]+l]},null),mat(t.clone().multiplyScalar(.88),{roughness:.75,sheen:.5,sheenColor:clairT,side:T.DoubleSide})));
-  const h=pt(0,PI/2,.14),bt=pose(new T.Mesh(new T.SphereGeometry(.05,20,14),mt));bt.scale.y=.55;bt.position.set(0,h[1]+.05+sup*.8,h[2])}
- if(!tur&&!cas)pose(new T.Mesh(nappe(tri?420:160,20,(u,w)=>{const f=-u*TAU,b=w*TAU,q=pt(f,be(f),.12),n=hypot(q[0],q[2])||1,c0=tri?.012*pw(sin(f*52),.7):0,ep=cos(b)*(tri?.05:.02)+c0,hh=sin(b)*(tri?.125:.08)+(tri?.06:.09);return[q[0]*(1+ep/n),q[1]+hh,q[2]*(1+ep/n)]},null,1),fonce));
- if(!tri)pose(new T.Mesh(nappe(200,24,(u,w)=>{const f=-u*TAU,b=w<.5?w*2:2-w*2,q=pt(f,be(f),.1),n=hypot(q[0],q[2])||1,l=b*.52;return[q[0]*(1+l/n),q[1]+(w<.5?.018:-.018)+.13*b*b*abs(sin(f))-.04*b*cos(f),q[2]*(1+l*.85/n)]},null,1),mt))}
+function lunettes(m,t,tt,pose,uni){const u={A:.32,B:.27,p:.68,dy:-.03,e:.05,col:[30,27,32],...m.lunettes},lc=lumi(u.col),r=cl(u.e*.6,.02,.04),A=cl(u.A*.92,.25,t.ex-.05),B=cl(u.B*.95,.17,.31),y0=cl(u.dy,-.08,.03),f=x=>Math.sign(x)*pow(abs(x),u.p),z=max(...tt.yeux.map(o=>o.z+o.R),tt.surf(t.ex+A*.5,-.25))+.05,g=uni(col(u.col),r<.022||lc>130?{roughness:.25,metalness:.6,clearcoat:.6}:{roughness:.25,clearcoat:.7}),tube=(p,ferme,n)=>pose(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q=>V(...q)),ferme),n,r,14,ferme),g);
+ for(const s of[1,-1]){const an=(a,k=1)=>[s*t.ex+f(cos(a))*A*k,y0+f(sin(a))*B*k,z-.16*pow(max(0,s*f(cos(a))),2)*k];tube(Array.from({length:56},(_,i)=>an(i/56*TAU)),true,140);
+  const v=pose(nappe(44,8,(a,q)=>{const p=an(a*TAU,q);return[p[0],p[1],p[2]+.015*(1-q*q)]}),new T.MeshPhysicalMaterial({color:u.noir?col((u.verre||[24,20,28]).map(x=>x*.5)):0xffffff,transparent:true,opacity:u.noir?.93:.08,roughness:.04,clearcoat:1,envMapIntensity:1.6,side:T.DoubleSide,depthWrite:false}));v.castShadow=!!u.noir;
+  tube([[s*(t.ex+A),y0+B*.4,z-.15],[s*(1.0+t.front),y0+B*.4,.45],[s*(1.03+t.front),y0+B*.3,-.1]],false,24)}
+ tube([[A-t.ex,y0+B*.25,z],[0,y0+B*.25+.05,max(z+.03,tt.surf(0,y0+B*.25+.05)+r*1.3)],[t.ex-A,y0+B*.25,z]],false,16)}
 
-/* ---------- Cou, épaules et vêtement ---------- */
-function corps(m,v,S,pose,peau,rouge,ombre,matPeau){const{F,H,CH}=v,g=new T.Group;S.add(g);g.rotation.y=-.06;const yN=-CH-.3,ep=1+.13*H-.13*F,rc=.47*(1+.15*H-.12*F),ouvert=m.col<.5;
- const add=(ge,mt)=>pose(new T.Mesh(ge,mt),g);
- add(nappe(90,50,(u,w)=>{const a=-u*TAU,y=mix(-CH+.42,yN-(ouvert?.3:.2),w),e=mix(0,ouvert?.14:0,ss(.6,1,w)),r=(rc-(ouvert?0:.06))*(1+.06*G(w-.1,.2))+e;const X=sin(a)*r*(1+e*.4),Z=cos(a)*r*.92-.14-.02*w;return[X,y+(.0),Z+.035*G(abs(X)-.17-.25*(1-w),.06)*ss(0,1,cos(a))*(w<.7?1:0)]},(u,w)=>peau.clone().lerp(ombre,.55*ss(.5,.1,w)).lerp(rouge,.08),1),matPeau());
- const tis=col(m.cloth),laine={roughness:.9,sheen:.7,sheenRoughness:.55,sheenColor:tis.clone().lerp(col([255,255,255]),.4),bumpMap:maille(),bumpScale:2.2},cm=mat(tis,laine),B=1.22*ep,bas=yN-1.2;
- // tronc : épaules rondes, ventre un peu bombé, base plate aux bords doux
- const pr=t=>{const a=cl(t/.42),b=cl((t-.42)/.4),c=cl((t-.82)/.18);return t<.42?[mix(rc+.02,B*.84,sin(a*PI/2)),mix(rc,.7,sin(a*PI/2)),yN+.12-.6*(1-cos(a*PI/2))]:t<.82?[B*mix(.84,.88,sin(b*PI*.8)),mix(.7,.76,sin(b*PI*.8)),mix(yN-.48,bas+.1,b)]:[B*mix(.856,0,Math.pow(c,3)),mix(.735,0,Math.pow(c,3)),bas+.1-.1*sin(min(1,c*2)*PI/2)]};
- const pull=(ge,a,b)=>{const uv=ge.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*a,uv.getY(i)*b);add(ge,cm)};
- pull(nappe(200,130,(u,w)=>{const a=-u*TAU,[W,D,y]=pr(w),e=mix(1,.86,ss(.1,.5,w));return[pw(sin(a),e)*W,y-(ouvert?.18*ss(0,1,cos(a))*(1-ss(0,.22,w)):0),pw(cos(a),e)*D-.14]},null,1),64,20);
- // bras : deux gros boudins collés au tronc, un peu écartés vers le bas
- for(const s of[1,-1])pull(nappe(90,70,(u,w)=>{const a=-u*TAU,t=w<.16?0:w>.86?1:(w-.16)/.7,c0=w<.16?w/.16:w>.86?(1-w)/.14:1,q=Math.pow(max(0,sin(c0*PI/2)),w>.86?.45:.8),R=mix(.3,.37,sin(t*PI*.75))*ep,cx=s*mix(B*.76,B*1.02,Math.pow(t,.8)),y0=yN-.2,y=mix(y0,bas+.1,t)+(w<.16?.24*cos(c0*PI/2):w>.86?-.1*cos(c0*PI/2):0);return[cx+sin(a)*R*q*.95-s*(w<.16?.1*cos(c0*PI/2):0),y,cos(a)*R*q*1.12-.12]},null,1),26,18);
- // col roulé côtelé
- const cb=mat(tis.clone().multiplyScalar(.96),{...laine,bumpMap:null}),rou=(R,r,y,h,ch)=>add(nappe(420,26,(u,w)=>{const a=-u*TAU,b=-w*TAU,c=.012*pw(sin(u*TAU*46),.7),q=r+c,X=sin(a)*(R+cos(b)*q),Z=cos(a)*(R*.95+cos(b)*q)-.14;return[X,y+sin(b)*(h+c*.4)-ch*ss(0,1,cos(a)),Z]},null,1),cb);
- if(ouvert)rou(rc+.12,.06,yN+.07,.085,.18);else rou(rc+.06,.1,yN+.2,.24,0)}
-let mlc;function maille(){if(mlc)return mlc;const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");x.fillStyle="#222";x.fillRect(0,0,128,128);x.lineCap="round";for(const[w,l]of[[38,"#666"],[27,"#aaa"],[14,"#fff"]]){x.lineWidth=w;x.strokeStyle=l;for(const d of[-128,0,128]){x.beginPath();x.moveTo(18,14+d);x.lineTo(54,92+d);x.moveTo(110,14+d);x.lineTo(74,92+d);x.stroke()}}mlc=new T.CanvasTexture(c);mlc.wrapS=mlc.wrapT=T.RepeatWrapping;mlc.anisotropy=8;return mlc}
+/* ---------- Buste : un pull épais, coupé net ---------- */
+function corps(m,t,S,pose){const{F,H}=t,c=col(m.cloth.map(x=>max(x,26))),w=1+.07*H-.08*F,yc=min(t.chin+.1,-1.02),ye=yc-.5,yb=-3.42,cm=c.clone().lerp(blanc,.35),mat=()=>matiere({roughness:.88,sheen:.5,sheenRoughness:.6,sheenColor:cm});
+ const sol=(f)=>[(x,y,z)=>-smin(-f[0](x,y,z),-(yb-y),.14),[...f[1]]],p=new Pate([-2.2,yb-.15,-1.15,2.2,-1.0,1.15],.036),q=[],tas=[p];
+ p.plus(sol(oeuf(0,-3.1,-.06,1.27*w,1.45,.86)),.05).plus(oeuf(0,ye-.56,-.08,1.16*w,.56,.6),.35).plus(baton([0,ye-.15,-.08],[0,ye+.1,-.08],.56,.48),.45);
+ pose(ombres(p.surface(),[p],()=>c,.3),tricot(mat(),0,-.06,1.15),S);
+ for(const s of[1,-1]){const b=new Pate(s>0?[.55,yb-.15,-1,2.35,-1.4,1]:[-2.35,yb-.15,-1,-.55,-1.4,1],.036),f=baton([s*.98*w,ye-.68,-.08],[s*1.33*w,yb+.12,-.02],.45,.5);b.plus(sol(f),.03);pose(ombres(b.surface(),[b,p],()=>c,.3),tricot(mat(),s*1.27*w,-.05,.55),S)}
+ // col roulé à côtes, posé sur le cou
+ pose(ombres(nappe(360,30,(u,v)=>{const a=-u*TAU,b=-v*TAU,cs=pow(abs(cos(a*19)),.8)*.022,X=Math.sign(cos(b))*pow(abs(cos(b)),.75),Y=Math.sign(sin(b))*pow(abs(sin(b)),.75),r=.52*w+X*.085+cs*max(0,X);return[sin(a)*r,ye+.24+Y*.23,cos(a)*r*.96-.08]}),[p],()=>c,.3),mat(),S).receiveShadow=false;
+ return S}
 
 function crown(){const g=new T.Group,or=new T.MeshPhysicalMaterial({color:col([255,196,30]),roughness:.24,metalness:.55,clearcoat:.6,emissive:col([120,70,0]),emissiveIntensity:.45,side:T.DoubleSide}),p=[],ix=[],n=200,R=.8;
  for(let i=0;i<=n;i++){const a=i/n*TAU,t=Math.abs(((i/n*7+.25)%1)*2-1),h=.3+.42*Math.pow(t,1.15);for(const[r,y]of[[R,0],[R*1.1,h],[R*1.03,h-.03],[R*.93,.02]])p.push(Math.sin(a)*r,y,Math.cos(a)*r)}
  for(let i=0;i<n;i++)for(let k=0;k<3;k++){const a=i*4+k,b=a+4;ix.push(a,b,a+1,b,b+1,a+1)}
  const b=new T.BufferGeometry;b.setAttribute("position",new T.Float32BufferAttribute(p,3));b.setIndex(ix);b.computeVertexNormals();g.add(new T.Mesh(b,or));
  const band=new T.Mesh(new T.TorusGeometry(R,.075,20,120),or);band.rotation.x=Math.PI/2;band.position.y=.03;g.add(band);
- for(let i=0;i<7;i++){const a=(i+.75)/7*TAU,s=new T.Mesh(new T.SphereGeometry(.085,24,18),or);s.position.set(Math.sin(a)*R*1.1,.75,Math.cos(a)*R*1.1);g.add(s);const j=new T.Mesh(new T.SphereGeometry(.075,24,18),mat(i%2?[62,198,255]:[196,22,76],{roughness:.1,clearcoat:1}));const b2=(i+.25)/7*TAU;j.scale.y=1.2;j.position.set(Math.sin(b2)*R*1.04,.16,Math.cos(b2)*R*1.04);g.add(j)}
+ for(let i=0;i<7;i++){const a=(i+.75)/7*TAU,s=new T.Mesh(new T.SphereGeometry(.085,24,18),or);s.position.set(Math.sin(a)*R*1.1,.75,Math.cos(a)*R*1.1);g.add(s);const j=new T.Mesh(new T.SphereGeometry(.075,24,18),new T.MeshPhysicalMaterial({color:col(i%2?[62,198,255]:[196,22,76]),roughness:.1,clearcoat:1}));const b2=(i+.25)/7*TAU;j.scale.y=1.2;j.position.set(Math.sin(b2)*R*1.04,.16,Math.cos(b2)*R*1.04);g.add(j)}
  return g}
 
 /* Petit studio photo : de grands panneaux lumineux, pour les reflets */
@@ -269,10 +216,10 @@ function studio(){const s=new T.Scene,p=(x,y,z,w,h,i)=>{const o=new T.Mesh(new T
 export function rendu(m,{size=256,fond=null,couronne=false,seule=false,type="image/jpeg",q=.86}={}){
  const px=min(1536,size*3),r=new T.WebGLRenderer({antialias:true,alpha:!fond,preserveDrawingBuffer:true});r.setSize(px,px,false);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.NeutralToneMapping;r.toneMappingExposure=1.08;
  const s=new T.Scene;const pm=new T.PMREMGenerator(r),ev=pm.fromScene(studio(),.03).texture;s.environment=ev;s.environmentIntensity=.34;
- const cam=new T.PerspectiveCamera(20,1,1,60);cam.position.set(0,.25,13.9);cam.lookAt(0,-.16,0);
- s.add(new T.HemisphereLight(0xffffff,0xf0b8a6,1.3));const k=new T.DirectionalLight(0xfff1e0,2.5);k.position.set(-3.4,4.4,6);k.castShadow=true;k.shadow.mapSize.set(2048,2048);k.shadow.radius=9;k.shadow.bias=-.0006;k.shadow.normalBias=.03;Object.assign(k.shadow.camera,{left:-3,right:3,top:3,bottom:-3.4});s.add(k);
- const f=new T.DirectionalLight(0xe6f0ff,.45);f.position.set(4.5,.5,5);s.add(f);const b=new T.DirectionalLight(0xffffff,2.6);b.position.set(3.2,3,-4.5);s.add(b);
- if(!seule){const u=buste(m);u.scale.setScalar(.91);u.position.y=.33;s.add(u)}if(couronne||seule){const c=crown();c.position.set(0,1.31,-.02);c.rotation.x=.1;c.scale.setScalar(1.06);s.add(c)}
+ const cam=new T.PerspectiveCamera(20,1,1,60);cam.position.set(0,.3,13.9);cam.lookAt(0,0,0);
+ s.add(new T.HemisphereLight(0xffffff,0xe8b8a8,1.35));const k=new T.DirectionalLight(0xfff3e4,2.3);k.position.set(-3.6,4.2,6.5);k.castShadow=true;k.shadow.mapSize.set(2048,2048);k.shadow.radius=7;k.shadow.bias=-.0005;k.shadow.normalBias=.035;Object.assign(k.shadow.camera,{left:-3,right:3,top:3,bottom:-3.4});s.add(k);
+ const f=new T.DirectionalLight(0xdfeaff,.7);f.position.set(4.5,1,5);s.add(f);const b=new T.DirectionalLight(0xffffff,2.2);b.position.set(3.4,3.2,-4.5);s.add(b);
+ if(!seule){const u=buste(m);u.scale.setScalar(.815);u.position.y=.52;s.add(u)}if(couronne||seule){const c=crown();c.position.set(0,1.43,-.05);c.rotation.x=.1;c.scale.setScalar(1.02);s.add(c)}
  r.setClearColor(0,0);r.render(s,cam);
  const c=document.createElement("canvas");c.width=c.height=size;const x=c.getContext("2d");if(fond){const g=x.createRadialGradient(size*.4,size*.35,0,size/2,size/2,size*.75);g.addColorStop(0,"#ffffff55");g.addColorStop(1,"#0000001c");x.fillStyle=fond;x.fillRect(0,0,size,size);x.fillStyle=g;x.fillRect(0,0,size,size)}
  x.imageSmoothingQuality="high";x.drawImage(r.domElement,0,0,size,size);s.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});ev.dispose();pm.dispose();r.dispose();r.forceContextLoss();return c.toDataURL(type,q)}
