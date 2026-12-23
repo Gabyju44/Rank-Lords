@@ -23,6 +23,7 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Questions des joueurs** : plus d'ajout libre dans le salon ; un grand thème « Créez vos questions », avec 1 à 5 questions par personne choisies par l'owner.
 - **Médailles** 3D or, argent et bronze sur les trois premiers ; à égalité, celui qui était déjà devant le reste.
 - **Classement caché** jusqu'à ce que le roi le montre.
+- **Style pâte à modeler** pour tous les avatars : mèches et barbes en gros boudins, matière mate un peu irrégulière.
 - **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
 - **iakaframe allégé** : commandes adaptées au projet, sans serveur Forgejo et sans le réglage qui supprime les demandes d'autorisation.
