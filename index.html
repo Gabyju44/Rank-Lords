@@ -453,6 +453,18 @@ app.addEventListener("submit",e=>{e.preventDefault();if(e.target.id!=="fq")retur
  if(vide>=0||double>=0){const i=vide>=0?vide:double,suite=document.activeElement?.id?.[0]==="q"&&vide>+document.activeElement.id[1];if(!suite){err=vide>=0?"Il manque la question "+(i+1)+".":"La question "+(i+1)+" est en double.";render()}$("#q"+i)?.focus();return}
  err="";document.activeElement?.blur();go({t:"write",x},()=>S?.phase!=="write"||S.ecrit.includes(Me.id))});
 addEventListener("hashchange",()=>{if(!who){draft.code="";render()}});
+/* Mises à jour : à l'ouverture (et au retour dans l'appli), on compare les fichiers en ligne à ceux de la dernière fois.
+   S'ils ont changé, on les retélécharge puis on recharge la page. Rien à faire quand on publie. */
+const FICHIERS=["./","themes.js","qrcode.js","jsqr.js","manifest.webmanifest","avatar/buste.js","avatar/analyse.js"],ne=Date.now();let majVu=0,majEn=false;
+async function maj(){if(inClaude||majEn||!location.protocol.startsWith("http")||Date.now()-majVu<2e4)return;majEn=true;majVu=Date.now();
+ try{const v=(await Promise.all(FICHIERS.map(async f=>{const r=await fetch(f,{method:"HEAD",cache:"no-store"});if(!r.ok)throw 0;return r.headers.get("etag")||r.headers.get("last-modified")||""}))).join("|").replace(/W\/|-gzip/g,"");
+  if(!v.replace(/\|/g,"")||v===load("qt-v"))return;
+  await Promise.all(FICHIERS.map(async f=>{const r=await fetch(f,{cache:"reload"});if(!r.ok)throw 0;await r.arrayBuffer()}));
+  // jamais au milieu d'une partie, d'une photo ou d'une saisie : ce sera au prochain passage sur l'accueil
+  const libre=()=>!asking&&!(draft.name&&draft.name!==ME.name)&&!scan.open&&!document.activeElement?.matches?.("input");
+  if(libre()&&(Date.now()-ne<8e3||!who)){save("qt-v",v);location.reload()}else majVu=0}
+ catch{}finally{majEn=false}}
+maj();document.addEventListener("visibilitychange",()=>{if(!document.hidden)maj()});addEventListener("pageshow",e=>{if(e.persisted)maj()});
 /* Rechargement en pleine partie : on revient tout seul */
 save("qt-local",null);save("qt-names",null); // ancien mode « un seul téléphone »
 const back=load("qt-host"),lien=location.hash.slice(1).toUpperCase();

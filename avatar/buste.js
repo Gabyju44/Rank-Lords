@@ -1,13 +1,13 @@
 /* Sculpte un buste 3D à partir de mesures, et le rend en image.
    Unité : la demi-largeur du visage. Origine : entre les yeux. */
 import * as T from "./lib/three.module.min.js";
-export const VERSION=3; // à augmenter quand le rendu change : les avatars déjà faits se refont tout seuls
+export const VERSION=4; // à augmenter quand le rendu change : les avatars déjà faits se refont tout seuls
 /* Points du visage suivis : [repère gauche, repère droit, x, y, z du visage moyen, force en x, force en y]. Une personne = ses écarts à cette moyenne */
 export const PTS=[[10,10,0,0.657,-0.122,1,1.59],[152,152,0,-1.69,-0.122,1,1.32],[6,6,0,-0.105,0.073,1,0.93],[197,197,0,-0.199,0.149,1,0.84],[195,195,0,-0.283,0.226,1,0.8],[4,4,0,-0.482,0.349,1,0.81],[1,1,0,-0.571,0.329,1,0.82],[2,2,0,-0.681,0.127,1,0.88],[0,0,0,-0.873,0.113,1,1.27],[17,17,0,-1.187,0.042,1,1.06],[13,13,0,-0.947,0.038,1,1.33],[14,14,0,-1.07,0.014,1,1.04],[199,199,0,-1.507,-0.006,1,1.17],[109,338,0.255,0.651,-0.148,1.19,1.57],[67,297,0.477,0.617,-0.233,1.21,1.45],[103,332,0.686,0.541,-0.379,1.16,1.59],[54,284,0.833,0.42,-0.543,1.16,2.2],[21,251,0.932,0.261,-0.705,1.26,2.2],[127,356,1.005,-0.142,-0.982,1.24,2.2],[93,323,0.99,-0.573,-1.022,1.23,2.2],[58,288,0.899,-1.047,-0.89,0.97,1.76],[172,397,0.805,-1.238,-0.74,1.07,1.66],[136,365,0.7,-1.369,-0.579,1.28,1.52],[150,379,0.566,-1.483,-0.441,1.34,1.42],[149,378,0.452,-1.562,-0.331,1.39,1.36],[176,400,0.328,-1.627,-0.222,1.42,1.33],[50,280,0.685,-0.503,-0.204,1.21,1.13],[205,425,0.565,-0.619,-0.122,1.26,1.06],[187,411,0.76,-0.712,-0.291,1.23,1.24],[98,327,0.23,-0.637,0.013,1.1,0.97],[129,358,0.281,-0.546,-0.044,1.03,1.0],[33,263,0.605,-0.069,-0.296,1.11,1.28],[133,362,0.25,-0.079,-0.22,0.76,1.0],[159,386,0.447,-0.014,-0.195,1.12,1.66],[145,374,0.432,-0.105,-0.204,0.94,1.19],[70,300,0.788,0.147,-0.337,1.29,1.55],[105,334,0.567,0.272,-0.132,1.46,1.02],[107,336,0.201,0.243,-0.006,1.38,1.03],[61,291,0.404,-0.976,-0.177,1.07,1.14],[37,267,0.117,-0.858,0.101,1.21,1.26],[84,314,0.119,-1.175,0.029,1.08,1.05]];
 const TAU=Math.PI*2,{sin,cos,abs,sqrt,hypot,max,min,PI}=Math,cl=(x,a=0,b=1)=>max(a,min(b,x)),ss=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t,G=(x,s)=>Math.exp(-(x*x)/(s*s)),pw=(x,p)=>Math.sign(x)*Math.pow(abs(x),p);
 export const N=72; // directions mesurées autour du visage pour les cheveux
 export const DEF={genre:0,age:30,skin:[222,170,140],hair:[92,58,38],cloth:[90,84,170],iris:[70,48,36],pts:null,eyeO:.8,browT:.06,smile:.5,dents:0,beard:0,bouc:0,mous:0,poil:null,lunettes:false,col:1,
- out:Array.from({length:N},(_,i)=>sin(i/N*TAU)>-.2?1.38:0),line:Array.from({length:N},(_,i)=>sin(i/N*TAU)>.2?.8:.98),long:null,curl:0};
+ out:Array.from({length:N},(_,i)=>sin(i/N*TAU)>-.2?1.38:0),line:Array.from({length:N},(_,i)=>sin(i/N*TAU)>.2?.8:.98),long:null,curl:0,onde:0};
 const at=(a,th)=>{const f=((th/TAU%1)+1)%1*N,i=Math.floor(f);return mix(a[i%N],a[(i+1)%N],f-i)};
 const col=c=>new T.Color().setRGB(cl(c[0]/255),cl(c[1]/255),cl(c[2]/255),T.SRGBColorSpace);
 const mat=(c,o={})=>new T.MeshPhysicalMaterial({color:c===null?0xffffff:c.isColor?c:col(c),roughness:.55,...o});
@@ -129,11 +129,18 @@ export function buste(m){m={...DEF,...m};if(m.genre>0)m.beard=m.bouc=m.mous=0;co
   levre(uo,ui,.05*lv);levre(lo,li,.064*lv);
   if(gap<=.02)add(tube(Array.from({length:15},(_,i)=>{const U=i/7-1,x=U*mw*1.03,y=base(U)-.004;return[x,y,sf(x,y)+.034*Math.pow(cou(U),.5)+.012]}),.0125,null).geometry,mat(lf.clone().multiplyScalar(.55),{roughness:.7}));}
  /* ----- lunettes ----- */
- if(m.lunettes){const g=mat([30,27,32],{roughness:.2,clearcoat:1}),ex=max(eye.x,.42)+.015,z=max(surf(ex,-.05),surf(.12,-.02))+.2,A=.32,B=.225,f=x=>pw(x,.68);
-  for(const s of[1,-1]){const an=(a,k=1)=>V(s*ex+f(cos(a))*A*k,-.075+f(sin(a))*B*k,z-.1*max(0,s*f(cos(a)))**1.5);add(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:44},(_,i)=>an(i/44*TAU)),true),130,.027,14,true),g);
-   const vr=add(nappe(40,10,(u,r)=>{const q=an(u*TAU,r);return[q.x,q.y,q.z+.012*(1-r*r)]}),new T.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.1,roughness:.02,clearcoat:1,envMapIntensity:2.2,side:T.DoubleSide,depthWrite:false}));vr.castShadow=false;
-   add(new T.TubeGeometry(new T.CatmullRomCurve3([V(s*(ex+A-.01),.01,z-.1),V(s*.99,.02,z-.32),V(s*1.03,-.01,-.05)]),20,.03,12),g)}
-  add(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(A-ex,-.02,z),V(0,.06,z+.05),V(ex-A,-.02,z)),16,.03,12),g)}
+ if(m.lunettes){const u={A:.32,B:.27,p:.68,dx:0,dy:-.075,e:.05,col:[30,27,32],...m.lunettes},lc=.3*u.col[0]+.59*u.col[1]+.11*u.col[2],ex=max(eye.x+u.dx,.4),A=cl(u.A*.98,.25,ex-.055),B=cl(u.B*.9,.14,.33),r=cl(u.e*.62,.015,.038),fin=r<.019,
+   g=mat(u.col,fin||lc>120?{roughness:.22,metalness:.75,clearcoat:1,envMapIntensity:1.6}:{roughness:.2,clearcoat:1}),y0=eye.y+u.dy*STY-.01,f=x=>pw(x,u.p),z=max(surf(ex,y0+B*.8),surf(ex,y0-B),surf(.1,y0+.05)+.02,surf(ex,eye.y)+.1)+.05;
+  for(const s of[1,-1]){const an=(a,k=1)=>V(s*ex+f(cos(a))*A*k,y0+f(sin(a))*B*k,z-.1*max(0,s*f(cos(a)))**1.5*k),fx=s*(ex+A);
+   add(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:64},(_,i)=>an(i/64*TAU)),true),150,r,14,true),g);
+   const vr=add(nappe(48,10,(w,q)=>{const p=an(w*TAU,q);return[p.x,p.y,p.z+.014*(1-q*q)]}),new T.MeshPhysicalMaterial({color:u.noir?0x15131a:0xffffff,transparent:true,opacity:u.noir?.9:.09,roughness:.03,clearcoat:1,envMapIntensity:2.4,side:T.DoubleSide,depthWrite:false}));vr.castShadow=!!u.noir;
+   // reflet en biais sur le verre
+   for(const[a,b]of[[-.5,-.22],[-.12,-.03]]){const h=new T.Mesh(nappe(4,12,(q,w)=>{const yy=mix(.72,-.72,w),xx=mix(a,b,q)+yy*.35;return[s*ex+xx*A,y0+yy*B,z+.02-.1*max(0,s*xx)**1.5]}),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:u.noir?.16:.2,side:T.DoubleSide,depthWrite:false}));h.renderOrder=3;tt.add(h)}
+   // charnière, branche et plaquette
+   const yh=y0+B*.5,ch=add(new T.SphereGeometry(1,16,12),g);ch.scale.set(r*1.5,r*1.7,r*1.5);ch.position.set(fx,yh,z-.1);
+   add(new T.TubeGeometry(new T.CatmullRomCurve3([V(fx,yh,z-.1),V(s*max(ex+A+.02,.97),yh+.005,z-.32),V(s*1.03,yh-.03,-.05)]),24,r*.95,12),g);
+   const pl=add(new T.SphereGeometry(1,16,12),mat([240,235,230],{transparent:true,opacity:.55,roughness:.2}));pl.scale.set(.018,.045,.022);pl.position.set(s*(ex-A-.0+.005),y0-B*.25,z-.06)}
+  const yp=y0+B*.3;add(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(A-ex,yp,z),V(0,yp+.075,z+.04),V(ex-A,yp,z)),20,r*.95,12),g)}
  poils(m,v,pose,al,barbeK,poilu,barbe);cheveux(m,v,pose,al,chev);
  tt.rotation.set(.02,-.17,.025);corps(m,v,S,pose,peau,rouge,ombre,matPeau);return S}
 
@@ -147,7 +154,7 @@ function poils(m,v,pose,al,K,poilu,c){if(poilu<=.25)return;const{tete,surf,my,mw
 
 /* ---------- Cheveux, mèche par mèche ----------
    Tout se repère par (th, s) : th = angle autour du visage ; s = 0 à la racine du front, 1 sur la silhouette, 2 derrière la tête */
-function cheveux(m,v,pose,al,chev){if(!m.out.some(x=>x>1.02))return;const{tete,F,H}=v;m={...m,out:m.out.map((x,i)=>{let a=0,n=0;for(let d=-5;d<=5;d++){const y=m.out[(i+d+N)%N];if(y>0){a+=y;n++}}return x>0?a/n:0})};const curl=m.curl,sombre=chev.clone().multiplyScalar(.74),clair=chev.clone().lerp(col(m.hair.map(x=>min(255,x*1.35+22))),.6);
+function cheveux(m,v,pose,al,chev){if(!m.out.some(x=>x>1.02))return;const{tete,F,H}=v,CHv=v.CH,vag=max(cl(m.onde||0),m.long?cl(m.curl):0);m={...m,out:m.out.map((x,i)=>{let a=0,n=0;for(let d=-5;d<=5;d++){const y=m.out[(i+d+N)%N];if(y>0){a+=y;n++}}return x>0?a/n:0})};const curl=m.curl,sombre=chev.clone().multiplyScalar(.74),clair=chev.clone().lerp(col(m.hair.map(x=>min(255,x*1.35+22))),.6);
  const bord=th=>hypot(...tete(cos(th),sin(th),0)),epais=th=>max(0,at(m.out,th)-bord(th))*.85,bas0=at(m.line,PI/2)<.68,racine=th=>{let l=at(m.line,th);if(bas0)l=mix(l,min(.95,.56/max(.4,sin(th))),ss(.35,.6,sin(th)));return min(.97,l*(1-.12*max(0,sin(th)))/bord(th))};
  const ep=Array.from({length:19},(_,i)=>epais(PI*i/18)),moy=ep.reduce((a,b)=>a+b)/19;
  const lng=!!m.long,basTh=lng?-.35:epais(-.12)>.13?-.28:-.06;
@@ -156,28 +163,28 @@ function cheveux(m,v,pose,al,chev){if(!m.out.some(x=>x>1.02))return;const{tete,F
  const o=V(),dehors=p=>o.set(p.x,p.y*.9,p.z+.15).normalize().clone(),mt=mat(null,{vertexColors:true,roughness:.52,sheen:.5,sheenRoughness:.4,sheenColor:clair});
  // masse sous les mèches : évite de voir le crâne
  pose(new T.Mesh(nappe(200,90,(u,w)=>{const th=mix(basTh,PI-basTh,u),p=Hs(th,w*2,-.035);return[p.x,p.y,p.z]},()=>sombre),mat(null,{vertexColors:true,roughness:.7,side:T.DoubleSide})));
- const M=new Meches,meche=(pts,w,pr,lum=mix(.72,1.22,al()),e=.5)=>M.add(pts,dehors,w,w*e,sombre.clone().lerp(chev,.55).multiplyScalar(lum),clair.clone().lerp(chev,.35).multiplyScalar(lum),pr,18,7);
+ const M=new Meches,meche=(pts,w,pr,lum=mix(.72,1.22,al()),e=.5)=>M.add(pts,dehors,w,w*e,sombre.clone().lerp(chev,.55).multiplyScalar(lum),clair.clone().lerp(chev,.35).multiplyScalar(lum),pr,vag>.1&&pts.length>9?40:18,7);
  const onde=(t,k,a)=>sin(t*k+a);
- if(curl>.35){// boucles serrées
+ if(curl>.35&&!lng){// boucles serrées
   const n=Math.round(mix(330,420,cl(moy*2))),g=(1+sqrt(5))/2;for(let i=0;i<n*1.9;i++){const th=mix(basTh,PI-basTh,(i/g)%1),s=mix(.02,1.55,Math.pow((i+.5)/(n*1.9),.85)),c=Hs(th,s,mix(-.04,.05,al())),d=dehors(c),r=mix(.055,.085,al()),x=V(al()-.5,al()-.5,al()-.5).cross(d).normalize(),y=d.clone().cross(x),a0=al()*TAU,tr=mix(1.3,1.9,al());
    M.add(Array.from({length:11},(_,k)=>{const u=k/10,a=a0+u*tr*TAU,q=r*mix(1,.55,u);return c.clone().addScaledVector(x,cos(a)*q).addScaledVector(y,sin(a)*q).addScaledVector(d,mix(-.03,.075,u))}),()=>d,.034,.03,sombre.clone().lerp(chev,.5),clair.clone().lerp(chev,.3).multiplyScalar(mix(.8,1.2,al())),lache,20,6)}
  }else{
-  const ra=th=>at(m.line,th),haut=ra(PI/2),gau=ra(PI*.68),dro=ra(PI*.32),frange=haut<.68,cote=gau>dro?1:-1,thp=PI/2+cote*(F>.3||lng?.16:.3),mi=lng||(epais(-.12)>.13&&F>.2),fin=cl((.3-moy)/.2),wv=curl*.12+.012;
+  const ra=th=>at(m.line,th),haut=ra(PI/2),gau=ra(PI*.68),dro=ra(PI*.32),frange=haut<.68,cote=gau>dro?1:-1,thp=PI/2+cote*(F>.3||lng?.16:.3),mi=lng||(epais(-.12)>.13&&F>.2),fin=cl((.3-moy)/.2),wv=.012+.07*vag;
   if(mi){// cheveux qui tombent de chaque côté de la raie
    const bot=lng?m.long.bot*.86:-.55,W=(k,y)=>{if(!lng)return 1.02+epais(-.1);const a=m.long.w[k],f=cl((y+.05)/(m.long.bot*.86+.05))*(a.length-1),i=min(a.length-2,Math.floor(f));return mix(a[i],a[i+1],f-i)};
    for(const sd of[1,-1]){const k=sd>0?0:1,fT=sd>0?-.12:PI+.12;for(let c=0;c<3;c++)for(let i=0;i<30;i++){const s=(i+al()*.7)/30*1.75+.02,h=c*.018,pts=[],a0=al()*TAU,den=mix(.95,1,al());
-     for(let j=0;j<=6;j++){const t=j/6,th=mix(thp-sd*.02,fT,Math.pow(t,.85));if(frange&&s<.3&&j>3)break;pts.push(Hs(th,s+.05*sin(t*3+a0)*(1-t)+(1-t)*.12*(s<.5?1:0),h+.012*al()))}
-     if(!(frange&&s<.3)){const p=pts.at(-1),zf=s<1?mix(.34,.05,s):mix(.05,-.55,(s-1)/.75),fond=bot*mix(.86,1.05,al())+(s<.35?.1:0);for(let j=1;j<=5;j++){const t=j/5,y=mix(p.y,fond,t),wd=W(k,y)*mix(.8,1,min(1,s+.35))-c*.03,rent=ss(.65,1,t)*.13;pts.push(V(sd*(mix(abs(p.x),wd,ss(0,.6,t))-rent+wv*onde(t,9,a0)),y,mix(p.z,zf,ss(0,.7,t))+wv*onde(t,8,a0+1)))}}
+     for(let j=0;j<=6;j++){const t=j/6,th=mix(thp+sd*.05,fT,Math.pow(t,.85));if(frange&&s<.3&&j>3)break;pts.push(Hs(th,s+.05*sin(t*3+a0)*(1-t)+(1-t)*.12*(s<.5?1:0),h+.012*al()))}
+     if(!(frange&&s<.3)){const p=pts.at(-1),zf=s<1?mix(.34,.05,s):mix(.05,-.55,(s-1)/.75),dev=lng&&s<.95?ss(1.7,2.1,-m.long.bot):0,fond=bot*mix(.9,1.1+.14*dev,al())+(s<.35?.1:0);const nj=vag>.1?14:5,gr=Math.floor(i/4)*.3+c*.55+sd*.5,tours=(p.y-fond)*mix(.8,1.15,vag)*TAU*.8,am=.012+.125*vag;for(let j=1;j<=nj;j++){const t=j/nj,y=mix(p.y,fond,t),wd=W(k,y)*mix(.8,1,min(1,s+.35))-c*.03,rent=ss(.65,1,t)*.13;pts.push(V(sd*(mix(abs(p.x),wd,ss(0,.6,t))-rent*(1-.6*vag)+.05*vag*ss(.2,.6,t)+am*ss(0,.3,t)*onde(t,tours,gr)),y,mix(p.z,zf,ss(0,.7,t))+dev*ss(-CHv-.05,-CHv-.5,y)*(.75-zf)*.95+am*.9*ss(0,.3,t)*cos(t*tours+gr)))}}
      meche(pts,mix(.075,.105,al()),lache)}}
-   if(lng)for(let c=0;c<2;c++)for(let i=0;i<34;i++){const X=((i+al())/34*2-1),k=X>0?0:1,f=bot*mix(.86,1,al()),a0=al()*TAU;meche([.25,-.1,-.4,-.7,-1].map((y,j)=>{const Y=mix(.2,f,j/4);return V(X*W(k,Y)*(.93-c*.06)+wv*onde(j/4,9,a0),Y,-.3-c*.1-.2*sqrt(max(0,1-X*X)))}),mix(.1,.13,al()),lache,mix(.62,.95,al()))}
+   if(lng)for(let c=0;c<2;c++)for(let i=0;i<34;i++){const X=((i+al())/34*2-1),k=X>0?0:1,f=bot*mix(.86,1,al()),a0=al()*TAU;const nq=vag>.1?14:4,gr=Math.floor(i/3)*.9+c;meche(Array.from({length:nq+1},(_,j)=>{const t=j/nq,Y=mix(.2,f,t);return V(X*W(k,Y)*(.93-c*.06)+wv*onde(t,vag>.1?(.2-f)*4:9,vag>.1?gr:a0),Y,-.3-c*.1-.2*sqrt(max(0,1-X*X)))}),mix(.1,.13,al()),lache,mix(.62,.95,al()))}
    if(frange)for(let i=0;i<46;i++){const th=mix(.32,PI-.32,(i+al())/46),a=al()*.1;meche([0,.3,.6,.85,1].map(t=>Hs(mix(thp,th,ss(0,.75,t)),mix(1.0,-.34*racine(th)-a*.7,t),.03+.03*sin(PI*t))),mix(.06,.085,al()),pointu)}
   }else if(frange){// frange et coupe au bol déstructurée
-   for(let r=0;r<4;r++)for(let i=0;i<44;i++){const th=mix(-.32,PI+.32,(i+al())/44),d=mix(1.75,.55,r/3),e=mix(.2,-.12,r/3)-al()*.08;meche([0,.3,.6,.85,1].map(t=>Hs(th+(thp+cote*.35-th)*.72*Math.pow(1-t,1.3)+.05*sin(t*4+i),mix(d,e,t),.02+.035*sin(PI*t)+r*.008)),mix(.065,.1,al()),pointu)}
+   for(let r=0;r<4;r++)for(let i=0;i<44;i++){const th=mix(-.32,PI+.32,(i+al())/44),d=mix(1.75,.55,r/3),e=mix(.2,-.12,r/3)-al()*.08;meche([0,.3,.6,.85,1].map(t=>Hs(th+(thp+cote*.35-th)*.72*Math.pow(1-t,1.3)+(.05+.07*vag)*sin(t*(4+3*vag)+(vag>.1?Math.floor(i/3)*1.2:i)),mix(d,e,t),.02+.035*sin(PI*t)+r*.008)),mix(.065,.1,al()),pointu)}
   }else{// coiffé vers l'arrière et sur le côté, volume devant
    const court=moy<.22,rg=court?9:6,nb=court?60:40,vol=cl((ep[9]-.1)*1.6,0,.5);
    for(let r=rg-1;r>=0;r--)for(let i=0;i<nb;i++){const u=(i+al())/nb,th=mix(basTh+.16,PI-basTh-.16,u),dv=ss(.25,.75,sin(th)),s0=mix(-.03,1.35,r/(rg-1))+al()*.08,lg=court?.3:mix(.55,.8,al()),bal=-cote*mix(.1,.62,dv)*(court?.35:1);
     const br=court?1:mix(-.45,1,ss(-.18,.18,(thp-th)*cote)),cs=ss(.1,.75,abs(cos(th))),b2=mix(bal*br,(cos(th)>0?-1:1)*(court?.22:.42),cs),lv=(court?.018:.045+.13*vol*dv*(s0<.35?1:.35))*mix(.6,1.2,al());
-    meche([0,.25,.5,.75,1].map(t=>Hs(cl(th+b2*t,basTh-.14,PI-basTh+.14)+wv*onde(t,7,i),s0+lg*t*(1-.65*cs),lv*sin(PI*mix(.12,.86,t))+.006)),court?mix(.036,.052,al()):mix(.062,.098,al()),pointu,undefined,court?.42:.55)}}
+    meche([0,.25,.5,.75,1].map(t=>Hs(cl(th+b2*t,basTh-.14,PI-basTh+.14)+wv*1.3*onde(t,7,vag>.1?Math.floor(i/3)*1.3+r:i),s0+lg*t*(1-.65*cs),lv*sin(PI*mix(.12,.86,t))+.006)),court?mix(.036,.052,al()):mix(.062,.098,al()),pointu,undefined,court?.42:.55)}}
  }
  pose(M.mesh(mt))}
 

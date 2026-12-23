@@ -18,6 +18,8 @@ Page statique sans build, servie par GitHub Pages depuis `main` à la racine. To
 - Chacun joue sur son propre téléphone : pas de mode « un seul téléphone ». Dans un cadre (aperçu Claude), on renvoie vers le site.
 - Un téléphone est reconnu par `qt-me` dans `localStorage` (identifiant secret, prénom, avatar, mesures du visage, jamais la photo). Reconnu, il entre directement en ouvrant le lien d'une partie. Ne pas casser ce format : les joueurs perdraient leur avatar.
 - Ressemblance : `pts` garde les écarts de la personne au visage moyen (`PTS` dans `buste.js`), et `visage()` déforme la tête avec. Cheveux et barbe sont faits mèche par mèche (`Meches`). Les deux derniers nombres de `PTS` règlent la force de chaque trait. Ne jamais éclaircir une peau sur une photo bien exposée.
+- Mises à jour : `maj()` dans `index.html` compare les fichiers de `FICHIERS` à chaque ouverture et recharge la page s'ils ont changé. Rien à faire en publiant, mais y ajouter tout nouveau fichier de code.
+- `lunettes` décrit la monture (`A` largeur, `B` hauteur, `p` forme, `e` épaisseur, `col`, `noir`), `onde` les cheveux ondulés, `curl` les boucles serrées.
 - Si le rendu de `buste.js` change, augmenter `VERSION` : les avatars déjà faits se redessinent tout seuls.
 - Noms, thèmes et dessins sont originaux : ne pas reprendre ceux d'un jeu du commerce.
 - Avant de pousser : `npm i` puis `npm test`.
