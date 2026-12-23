@@ -81,7 +81,9 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
    let haut=1.2;for(let y=1.2;y<2.4;y+=.04)if([-.25,0,.25].some(x=>tissu(x,y)))haut=y;else break;
    // largeur du tissu à une hauteur : un chapeau a des bords larges puis une calotte étroite, un turban reste large
    const la=y=>{let t=0;for(const s of[-1,1]){let m=.6;for(let x=.6;x<2.1;x+=.05)if(tissu(s*x,y)||tissu(s*x,y+.04))m=x;t+=m/2}return t},bord=Math.max(...[-.1,-.02,.06,.14,.22].map(d=>la(bas+d))),mil=la(Math.min(bas+.62,haut-.12));
-   coiffe={t:bord>1.36&&mil<bord*.8?"chapeau":mil>1.12&&haut>1.5?"turban":"bonnet",col:cor(ct),bas:cl(bas,.3,1),haut:cl(haut,1.15,2.3)}}
+   coiffe={t:bord>1.36&&mil<bord*.8?"chapeau":mil>1.12&&haut>1.5?"turban":"bonnet",col:cor(ct),bas:cl(bas,.3,1),haut:cl(haut,1.15,2.3)};
+   // tempes dégagées et couleur franche : plutôt une casquette qu'un bonnet
+   if(coiffe.t==="bonnet"){let te=0,nt=0;for(const s of[-1,1])for(let y=.15;y<.5;y+=.05)for(const x of[.98,1.04]){nt++;te+=ec(C(s*x,y),ct)<.3}const mx=Math.max(...ct),mi=Math.min(...ct);if(te<nt*.4&&mx-mi>mx*.1&&coiffe.haut<1.75)coiffe.t="casquette"}}
   // sombre et tout près du crâne : ce sont des cheveux très courts que le détecteur a manqués
   let rasT=null;if(coiffe?.t==="bonnet"&&coiffe.haut<1.5&&lum(ct)<Ls*.62){rasT=ct;coiffe=null;chauve=false;out.forEach((v,i)=>{const a=Math.sin(i/N*TAU);if(a>-.05&&v<1.06){out[i]=1.13;line[i]=Math.min(line[i],a>.3?.92:1)}});hp=Array(220).fill(ct)}
   // voile, foulard, capuche : du tissu des deux côtés du visage, et au-dessus
@@ -142,7 +144,9 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  const dents=cl((Math.hypot(L(13)[0]-L(14)[0],L(13)[1]-L(14)[1])/Math.hypot(L(61)[0]-L(291)[0],L(61)[1]-L(291)[1])-.07)*7),cp=zone(0,-chin-.42,.13),col=cp.length>8&&Math.hypot(...median(cp).map((q,i)=>q-skin[i]))>60?1:0;
  const D=(a,b)=>Math.hypot(L(a)[0]-L(b)[0],L(a)[1]-L(b)[1]),B=k=>bs?.find(x=>x.categoryName===k)?.score||0,m=(v,d,t,a,z)=>cl(mix(d,v,t),a,z);
  // projecteur rose ou rouge : une peau claire ne peut pas être aussi rouge
+ // sous un chapeau, le haut du visage est à l'ombre : on lit la partie éclairée de sa peau (bas des joues, menton), sans jamais l'éclaircir de plus de 18 %
+ let peauE=skin;if(coiffe&&/chapeau|casquette/.test(coiffe.t)){const z=[...sk,...zone(...L(205),.1,nu),...zone(...L(425),.1,nu),...zone(...L(152),.09,nu)].filter(v=>{const k=lum(v)/Ls;return Math.hypot(...v.map((q,i)=>q/k-skin[i]))<Ls*.3}).sort((a,b)=>lum(a)-lum(b));const e=median(z.slice(z.length*.6,z.length*.9));if(e&&lum(e)>Ls)peauE=e.map(v=>v*Math.min(1,Ls*1.18/lum(e)))}
  const teint=v=>[v[0],Math.max(v[1],v[0]*(lum(v)>125?.7:.62)),Math.max(v[2],v[0]*(lum(v)>125?.56:.44))];
  // on garde les écarts de chacun autour d'un visage moyen, sans les caricaturer
- return{pts,age,dents,col,genre:(pl.length||gris)&&genre<.9?Math.min(genre,-.6):genre,skin:teint(cor(skin)),hair:cor(hair),poil:cor(poils),barbeL,...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,onde,coiffe,beard,bouc,mous,
+ return{pts,age,dents,col,genre:(pl.length||gris)&&genre<.9?Math.min(genre,-.6):genre,skin:teint(cor(peauE)),hair:cor(hair),poil:cor(poils),barbeL,...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,onde,coiffe,beard,bouc,mous,
   eyeO:cl(((D(159,145)+D(386,374))/2/((D(33,133)+D(362,263))/2)-.16)/.24),browT:cl(ep.reduce((a,b)=>a+b)/4*.55,.03,.09),brow:cor(lunettes&&Math.max(...lunettes.col)-Math.min(...lunettes.col)>60&&Math.max(...brow)-Math.min(...brow)>75?hair:brow),tour,smile:cl(.3+(B("mouthSmileLeft")+B("mouthSmileRight"))*.5)}}

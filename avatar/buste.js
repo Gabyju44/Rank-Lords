@@ -196,7 +196,7 @@ function cheveux(m,v,pose,al,chev){if(!m.out.some(x=>x>1.02))return;const{tete,F
  pose(M.mesh(mt))}
 
 /* ---------- Chapeau, bonnet, voile ---------- */
-function coiffe(m,v,pose,S){const{tete,CH,TOP}=v,c=m.coiffe,t=col(c.col),clairT=t.clone().lerp(col([255,255,255]),.45),e=min(c.bas*.93,1.02);
+function coiffe(m,v,pose,S){const{tete,CH,TOP}=v,c=m.coiffe,t=col(c.col),clairT=t.clone().lerp(col([255,255,255]),.45),e=min(c.bas*.93,.76);
  if(c.t==="voile"){const mt=mat(t,{roughness:.8,sheen:.7,sheenRoughness:.5,sheenColor:clairT,side:T.DoubleSide});
   // autour du visage puis derrière la tête, avec un ourlet rond au bord
   const bord=th=>{const s=sin(th);return s>0?mix(.97,e/TOP*1.0,Math.pow(s,1.5)):mix(.97,1.0,-s)};
@@ -204,19 +204,23 @@ function coiffe(m,v,pose,S){const{tete,CH,TOP}=v,c=m.coiffe,t=col(c.col),clairT=
    return[q[0]*(1+h/n),q[1]*(1+h/n),q[2]*(1+h/n)+.05*(1-ss(0,.2,w))]},null,1),mt));
   // drapé sur le cou et les épaules
   pose(new T.Mesh(nappe(240,90,(u,w)=>{const a=-u*TAU,y=mix(-CH+.32,-CH-1.05,w),R=mix(.8,1.32,ss(.1,1,w))+.05*sin(PI*w),p=(.012+.05*w)*sin(a*7+w*5+sin(a*2)*1.5)+.03*w*sin(a*13-w*4);return[sin(a)*(R+p),y+.1*cos(a)*(1-w)-.12*w*cos(a),cos(a)*(R*.78+p)-.12]},null,1),mt));return}
- const tur=c.t==="turban",tri=c.t==="bonnet"||tur,mt=mat(t,{roughness:tri?.88:.7,sheen:.8,sheenRoughness:.5,sheenColor:clairT,side:T.DoubleSide,...(tri&&!tur?{bumpMap:maille(),bumpScale:3}:{})}),sup=cl(c.haut-1.32,0,.85)*.8;
+ const tur=c.t==="turban",cas=c.t==="casquette",tri=c.t==="bonnet"||tur||cas,mt=mat(t,{roughness:tri?.88:.7,sheen:.8,sheenRoughness:.5,sheenColor:clairT,side:T.DoubleSide,...(tri&&!tur&&!cas?{bumpMap:maille(),bumpScale:3}:{})}),sup=cl(c.haut-1.32,0,cas?.3:.85)*.8;
  // angle du bord : bas sur le front, plus bas derrière
  const be=f=>Math.asin(cl(mix(e/TOP,-.12,ss(.1,1,(1-cos(f))/2)),-.9,.95)),pt=(f,b,h)=>{const q=tete(sin(f)*cos(b),sin(b),cos(f)*cos(b)),n=hypot(q[0],q[2])||1;return[q[0]+q[0]/n*h*cos(b*.7),q[1]+h*ss(0,1,sin(b)),q[2]+q[2]/n*h*cos(b*.7)]};
  const calotte=nappe(200,tur?130:70,(u,w)=>{const f=-u*TAU,b0=be(f),b=mix(b0,PI/2,w),k=ss(0,.5,w);
   // turban : bandes de tissu enroulées en biais, qui se croisent devant
   if(tur){const g=(b-b0)/(PI/2-b0),d=abs(sin(f/2)),bande=abs(sin(g*9+cos(f)*1.6*(1-g)+d*1.2)),q=pt(f,b,.09+.24*Math.pow(max(0,sin(PI*mix(.1,.92,g))),.7)+.1*Math.pow(bande,.7)*(1-ss(.8,1,g)));return[q[0],q[1]+sup*k*.75,q[2]]}
+  if(cas){const q=pt(f,b,.09+.05*k);return[q[0],q[1]+(.05+sup*.8)*k,q[2]]}
   if(tri){const q=pt(f,b,.1+.05*k);return[q[0],q[1]+sup*k*.9,q[2]]}
-  const q0=pt(f,b0,.1),wy=cl(w/.72),ht=.62+sup*.75,rr=w<.72?mix(1,.93,wy):.93*cos((w-.72)/.28*PI/2),y=q0[1]+(w<.72?ht*wy*.93:ht*(.93+.07*sin((w-.72)/.28*PI/2)));return[q0[0]*rr,mix(q0[1],y,1)+(1.0*0),mix(q0[2],-.08,1-rr)]},tur?(u,w)=>{const f=-u*TAU,d=abs(sin(f/2)),b=abs(sin(w*9+cos(f)*1.6*(1-w)+d*1.2));return t.clone().multiplyScalar(mix(.5,1,Math.pow(b,.5)))}:null,1);
+  const q0=pt(f,b0,.1),wy=cl(w/.72),ht=.62+sup*.75,rr=w<.72?mix(1,.93,wy):.93*cos((w-.72)/.28*PI/2),y=q0[1]+(w<.72?ht*wy*.93:ht*(.93+.07*sin((w-.72)/.28*PI/2)));return[q0[0]*rr,mix(q0[1],y,1)+(1.0*0),mix(q0[2],-.08,1-rr)]},tur?(u,w)=>{const f=-u*TAU,d=abs(sin(f/2)),b=abs(sin(w*9+cos(f)*1.6*(1-w)+d*1.2));return t.clone().multiplyScalar(mix(.5,1,Math.pow(b,.5)))}:cas?(u,w)=>{const a=abs(((u*6+.5)%1)-.5);return t.clone().multiplyScalar(w<.985&&a<.02+.05*w*w?.62:1)}:null,1);
  {const uv=calotte.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*40,uv.getY(i)*11)}
- pose(new T.Mesh(calotte,tur?mat(null,{vertexColors:true,roughness:.85,sheen:.5,sheenColor:clairT,side:T.DoubleSide}):mt));
+ pose(new T.Mesh(calotte,tur||cas?mat(null,{vertexColors:true,roughness:.85,sheen:.5,sheenColor:clairT,side:T.DoubleSide}):mt));
  const fonce=mat(t.clone().multiplyScalar(tri?.9:.45),{roughness:.85,sheen:.6,sheenColor:clairT});
  // revers côtelé du bonnet, ou ruban du chapeau
- if(!tur)pose(new T.Mesh(nappe(tri?420:160,20,(u,w)=>{const f=-u*TAU,b=w*TAU,q=pt(f,be(f),.12),n=hypot(q[0],q[2])||1,c0=tri?.012*pw(sin(f*52),.7):0,ep=cos(b)*(tri?.05:.02)+c0,hh=sin(b)*(tri?.125:.08)+(tri?.06:.09);return[q[0]*(1+ep/n),q[1]+hh,q[2]*(1+ep/n)]},null,1),fonce));
+ if(cas){// visière bombée, bouton au sommet
+  pose(new T.Mesh(nappe(90,24,(u,w)=>{const s=u*2-1,f=s*1.12,b=w<.5?w*2:2-w*2,q=pt(f,be(f),.085),l=b*.62*Math.pow(max(0,cos(s*PI/2)),.55);return[q[0]*(1+.05*b),q[1]+(w<.5?.02:-.02)+.03-.16*b*s*s-.05*b*b,q[2]+l]},null),mat(t.clone().multiplyScalar(.88),{roughness:.75,sheen:.5,sheenColor:clairT,side:T.DoubleSide})));
+  const h=pt(0,PI/2,.14),bt=pose(new T.Mesh(new T.SphereGeometry(.05,20,14),mt));bt.scale.y=.55;bt.position.set(0,h[1]+.05+sup*.8,h[2])}
+ if(!tur&&!cas)pose(new T.Mesh(nappe(tri?420:160,20,(u,w)=>{const f=-u*TAU,b=w*TAU,q=pt(f,be(f),.12),n=hypot(q[0],q[2])||1,c0=tri?.012*pw(sin(f*52),.7):0,ep=cos(b)*(tri?.05:.02)+c0,hh=sin(b)*(tri?.125:.08)+(tri?.06:.09);return[q[0]*(1+ep/n),q[1]+hh,q[2]*(1+ep/n)]},null,1),fonce));
  if(!tri)pose(new T.Mesh(nappe(200,24,(u,w)=>{const f=-u*TAU,b=w<.5?w*2:2-w*2,q=pt(f,be(f),.1),n=hypot(q[0],q[2])||1,l=b*.52;return[q[0]*(1+l/n),q[1]+(w<.5?.018:-.018)+.13*b*b*abs(sin(f))-.04*b*cos(f),q[2]*(1+l*.85/n)]},null,1),mt))}
 
 /* ---------- Cou, épaules et vêtement ---------- */

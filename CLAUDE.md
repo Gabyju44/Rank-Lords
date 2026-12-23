@@ -21,7 +21,7 @@ Page statique sans build, servie par GitHub Pages depuis `main` à la racine. To
 - Mises à jour : `maj()` dans `index.html` compare les fichiers de `FICHIERS` à chaque ouverture et recharge la page s'ils ont changé. Rien à faire en publiant, mais y ajouter tout nouveau fichier de code.
 - `lunettes` décrit la monture (`A` largeur, `B` hauteur, `p` forme, `e` épaisseur, `col`, `noir`), `onde` les cheveux ondulés, `curl` les boucles serrées.
 - `avatar/appris.js` : coefficients de petits détecteurs (lunettes, verres foncés, barbe), fabriqués par `tools/apprendre.py`. Si `yeux()` ou `bas3()` change dans `analyse.js`, il faut les réapprendre.
-- `coiffe` : chapeau, bonnet, turban ou voile vus sur la photo. `teint` et `sans` : retouches facultatives du joueur (« Retoucher »).
+- `coiffe` : casquette, bonnet, chapeau, turban ou voile vus sur la photo ; le joueur peut changer le type. `teint` et `sans` : retouches facultatives du joueur (« Retoucher »).
 - Si le rendu de `buste.js` change, augmenter `VERSION` : les avatars déjà faits se redessinent tout seuls.
 - Noms, thèmes et dessins sont originaux : ne pas reprendre ceux d'un jeu du commerce.
 - Avant de pousser : `npm i` puis `npm test`.
