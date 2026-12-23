@@ -41,6 +41,7 @@ label{font-weight:600;display:grid;gap:6px}
 .opt.sel,.chip.sel{background:var(--sun);color:var(--ink)}
 .opt.ok{background:var(--sun)}.opt.no{opacity:.62}
 .opt small{display:block;font-size:14px;font-weight:600;margin-top:4px}
+.coupes{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}.coupes button{padding:0;min-height:0;min-width:0;border-radius:16px;overflow:hidden}.coupes img{display:block;width:100%;height:auto}.coupes .sel{background:var(--sun)}
 .chip{min-width:max-content;min-height:46px;padding:8px 14px}
 .code{font:400 56px/1 "Lilita One",sans-serif;letter-spacing:.08em;text-align:center}
 .qr{background:#fff;width:min(210px,60vw);margin:auto}.qr svg{display:block;width:100%;height:auto}
@@ -427,7 +428,8 @@ const A={
  join(){ME.name=clean(draft.name,16);if(!ME.name){err="Écris d'abord ton prénom.";render();$("#name")?.focus();return}join(draft.code||"")},
  rhost(){const g=load("qt-host");if(g)host(g)},
  cam(){atelier().catch(()=>{});$("#fcam").click()},upload(){atelier().catch(()=>{});$("#ffile").click()},recam(){$("#fcam").click()},
- coupe(){return suivant("coif","COIFFURES")},monture(){return suivant("mont","MONTURES")},
+ coupe(){return import("./avatar/buste.js").then(b=>{const c=ME.m?.coif||"";overlay(`<div class="col"><h2>Choisis ta coiffure</h2>${btn("coiffe","Choix du sculpteur","chip"+(c?"":" sel"),"",`aria-pressed="${!c}"`)}<div class="coupes">${b.COIFFURES.map((n,i)=>btn("coiffe",`<img src="avatar/formes/${n}.webp" alt="Coiffure ${i+1}" width="132" height="132" loading="lazy">`,c===n?"sel":"",n,`aria-pressed="${c===n}"`)).join("")}</div>${btn("stay","Retour")}<p class="mid"><a style="color:inherit" href="https://github.com/Gabyju44/Rank-Lords/blob/main/specs/CREDITS.md" target="_blank" rel="noopener">D'après des modèles de Quaternius, VRoid, Elvaerwyn, culturalibre, punkduck, Cortu et Margaret Toigo (CC0 et CC BY)</a></p></div>`)}).catch(e=>console.warn("avatar",e))},
+ coiffe(k){if(!ME.m)return A.stay();if(k)ME.m.coif=k;else delete ME.m.coif;overlay('<div class="col mid" style="margin:auto 0"><div class="roue"></div><h2>On te coiffe…</h2></div>');return new Promise(r=>setTimeout(r,30)).then(redessine).then(()=>A.stay())},monture(){return suivant("mont","MONTURES")},
  retouche(){retouche=!retouche;render()},teint(k){ME.m.teint=Math.max(-5,Math.min(5,(ME.m.teint||0)+ +k));redessine().then(()=>A.stay())},
  coif(k){const s=(ME.m.sans||[]).filter(x=>x!=="coiffe");if(k)ME.m.coiffe.t=k;else s.push("coiffe");ME.m.sans=s;redessine().then(()=>A.stay())},
  sans(k){const s=new Set(ME.m.sans);s.has(k)?s.delete(k):s.add(k);ME.m.sans=[...s];redessine().then(()=>A.stay())},
