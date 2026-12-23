@@ -2,8 +2,8 @@
 
 Source : « Ultimate Modular Men / Women » de Quaternius, licence CC0 (domaine public).
 Usage  : python3 tools/bibliotheque.py DOSSIER   (contient Female/*.glb et Male/*.glb)
-Besoin : numpy scipy trimesh networkx. « couches » vient d'une autre collection CC0 (voir specs/CREDITS.md)
-et n'est pas refaite ici.
+Besoin : numpy scipy trimesh networkx. « couches », « couettes » et « meches » viennent d'autres
+collections CC0 (voir specs/CREDITS.md), passées par le même volume() : pas refaites ici.
 
 Format : gzip de 3 tailles (uint16), coin (3 float32), pas (float32), puis distances int8 (127 = 0.15), x le plus rapide.
 Repère : celui de buste.js, unité = demi-largeur du visage, origine entre les yeux."""
