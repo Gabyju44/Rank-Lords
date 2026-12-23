@@ -1,7 +1,7 @@
 {
  "id": "./",
- "name": "Rank Lord",
- "short_name": "Rank Lord",
+ "name": "King Lord",
+ "short_name": "King Lord",
  "description": "Le roi vous classe selon un thème secret. À vous de deviner lequel.",
  "lang": "fr",
  "start_url": "./",
@@ -12,17 +12,17 @@
  "theme_color": "#c4164c",
  "icons": [
   {
-   "src": "icones/icone-192.png",
+   "src": "icones/king-lord-192.png",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "icones/icone-512.png",
+   "src": "icones/king-lord-512.png",
    "sizes": "512x512",
    "type": "image/png"
   },
   {
-   "src": "icones/rond-512.png",
+   "src": "icones/king-lord-rond-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

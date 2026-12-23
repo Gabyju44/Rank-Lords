@@ -1,4 +1,4 @@
-# Qui trône ?
+# King Lord
 
 ## Vision
 Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code et on joue. Le roi classe les autres selon un thème secret, la table devine lequel.
@@ -11,7 +11,7 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 
 ## Décisions
 - **Page statique sur GitHub Pages** : gratuit, et chaque envoi sur `main` met le site à jour.
-- **Le téléphone de l'hôte fait tourner la partie** : aucun serveur à payer. En contrepartie, sa page doit rester ouverte.
+- **Le téléphone de l'owner fait tourner la partie** : aucun serveur à payer. En contrepartie, sa page doit rester ouverte.
 - **Serveurs MQTT publics, messages chiffrés avec le code de la partie** : gratuits, mais sans garantie de disponibilité.
 - **Avatar 3D fabriqué sur le téléphone**, gratuit et sans aucune question au joueur : la photo d'origine n'est jamais envoyée. Option IA payante écartée.
 - **Pas de mode un seul téléphone** : retiré à la demande.
@@ -19,6 +19,8 @@ Jouer entre amis dans la même pièce, sans boîte de jeu : on scanne un QR code
 - **Traits féminins ou masculins** devinés sur la photo par un modèle local, avec un bouton facultatif pour corriger.
 - **Ambiance** : à la création du salon, on choisit parmi 10 grands thèmes de 35 questions, dont humour noir et +18. Tout le monde voit l'ambiance avant de jouer.
 - **QR code lu dans le jeu** : fenêtre par-dessus la page, caméra arrière, image jamais envoyée.
+- **Nom** : King Lord (avant : Qui trône ?). L'adresse garde Rank-Lords.
+- **Questions des joueurs** : plus d'ajout libre dans le salon ; un grand thème « Créez vos questions », avec 1 à 5 questions par personne choisies par l'owner.
 - **Couronne** : seulement sur le roi de la manche, puis sur le vainqueur final.
 - **Pas de Tauri** : il faudrait installer une application avant de jouer.
 - **iakaframe allégé** : commandes adaptées au projet, sans serveur Forgejo et sans le réglage qui supprime les demandes d'autorisation.

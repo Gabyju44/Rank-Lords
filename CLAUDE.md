@@ -1,14 +1,17 @@
-# Qui trône ?
+# King Lord
 
 Page statique sans build, servie par GitHub Pages depuis `main` à la racine. Tout push sur `main` met le site en ligne.
 
 - `themes.js` : les grands thèmes (`PACKS` : `n` nom, `d` description, `t` liste). Celui qui crée le salon choisit l'ambiance (`ambiances()`), son choix est gardé dans `qt-me`. `index.html` : styles, règles, réseau, écrans. `qrcode.js` (dessine), `jsqr.js` (lit) et `avatar/lib/` : bibliothèques tierces, ne pas modifier.
 - `avatar/analyse.js` mesure le visage sur la photo, `avatar/buste.js` sculpte le personnage 3D (réglages dans `DEF`). Chargés seulement quand on crée un avatar. Aucune question n'est posée au joueur, et la photo ne quitte jamais son téléphone.
-- `icones/` et `manifest.webmanifest` : version installable, nommée « Rank Lord ». Icônes refabriquées par `node tools/icones.js`.
+- `icones/` et `manifest.webmanifest` : version installable, nommée « King Lord ». Icônes refabriquées par `node tools/icones.js`.
+- Vocabulaire : l'**owner** a créé le salon et règle la partie ; le **roi** est celui qui choisit le thème de la manche. Ne pas mélanger.
+- Grand thème « Créez vos questions » (`PACKS.perso`) : phase `write` avant la première manche, chacun écrit `set.nq` questions, gardées dans `g.ecrits` et jamais dans `pub()`.
+- iPhone : icône `apple-touch-icon.png`, sans transparence. Changer le nom du fichier si l'image change, iOS garde l'ancienne.
 - `avatars/` : personnages de départ et couronne, refabriqués par `node tools/avatars.js`. À relancer si `buste.js` change, car la couronne et les bustes partagent le même cadrage.
 - La couronne va au roi de la manche et à lui seul (`estRoi`), puis au vainqueur final.
-- Le téléphone de l'hôte fait autorité : `act()` valide toutes les actions, `pub()` est l'état public, `priv()` ce que seul le roi voit. Ne jamais mettre le thème secret dans `pub()` avant la révélation.
-- Les joueurs passent par un serveur MQTT public (`BROKERS`), messages chiffrés avec le code de la partie. Si le format des messages change, changer aussi `quitrone/v2`.
+- Le téléphone de l'owner fait autorité : `act()` valide toutes les actions, `pub()` est l'état public, `priv()` ce que seul le roi voit. Ne jamais mettre le thème secret dans `pub()` avant la révélation.
+- Les joueurs passent par un serveur MQTT public (`BROKERS`), messages chiffrés avec le code de la partie. Si le format des messages change, changer aussi `kinglord/v3`.
 - Chacun joue sur son propre téléphone : pas de mode « un seul téléphone ». Dans un cadre (aperçu Claude), on renvoie vers le site.
 - Un téléphone est reconnu par `qt-me` dans `localStorage` (identifiant secret, prénom, avatar, mesures du visage, jamais la photo). Reconnu, il entre directement en ouvrant le lien d'une partie. Ne pas casser ce format : les joueurs perdraient leur avatar.
 - Si le rendu de `buste.js` change, augmenter `VERSION` : les avatars déjà faits se redessinent tout seuls.

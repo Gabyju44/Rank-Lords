@@ -1,4 +1,4 @@
-# Qui trône ?
+# King Lord
 
 Jeu d'ambiance pour 3 à 12 joueurs dans la même pièce, chacun sur son téléphone.
 Le roi classe les autres selon un thème secret, la table devine lequel.

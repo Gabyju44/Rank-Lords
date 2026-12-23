@@ -330,7 +330,7 @@ Qui mange la même chose qu'à la maison ?
 Qui ramène les souvenirs les plus moches ?
 Qui publie cent photos par jour ?
 Qui aurait un amour de vacances en deux jours ?
-Qui se perdrait dans l'hôtel ?
+Qui se perdrait dans l'ownerl ?
 Qui sauterait du plus haut rocher ?
 Qui refuse d'entrer dans l'eau froide ?
 Qui organise un planning minute par minute ?

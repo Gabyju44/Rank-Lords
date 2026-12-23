@@ -1,1 +1,1 @@
-{"name":"qui-trone","private":true,"scripts":{"test":"node tests/e2e.js multi 9001 && node tests/e2e.js retour 9101"},"devDependencies":{"aedes":"0.51.3","playwright":"*","ws":"^8"}}
+{"name":"king-lord","private":true,"scripts":{"test":"node tests/e2e.js multi 9001 && node tests/e2e.js retour 9101"},"devDependencies":{"aedes":"0.51.3","playwright":"*","ws":"^8"}}
