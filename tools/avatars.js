@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),R=path.join(__dirname,'..');
 const s=http.createServer((q,r)=>{if(q.url==='/')return r.setHeader('content-type','text/html'),r.end('<body>');r.setHeader('content-type','text/javascript');r.end(fs.readFileSync(path.join(R,path.normalize(q.url))))}).listen(0,async()=>{
 const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage();await p.goto('http://localhost:'+s.address().port);
-const o=await p.evaluate(async()=>{const{rendu,N}=await import('/avatar/buste.js');const f=g=>Array.from({length:N},(_,i)=>g(Math.sin(i/N*Math.PI*2),Math.cos(i/N*Math.PI*2)));
+const o=await p.evaluate(async()=>{const{rendu,prepare,N}=await import('/avatar/buste.js');const f=g=>Array.from({length:N},(_,i)=>g(Math.sin(i/N*Math.PI*2),Math.cos(i/N*Math.PI*2)));
 const S=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
 const court=(h=1.42,c=1.14)=>f(s=>s<-.32?0:c+(h-c)*S(-.2,.9,s)),rond=r=>f(s=>s<-.55?0:r*S(-.75,-.1,s)+1.05*(1-S(-.75,-.1,s))),raie=(d=.78)=>f((s,c)=>s<0?1:.99-(.99-d)*S(0,.7,s)-.1*S(.1,.9,s*(.6+.4*c))),long=(w,bot)=>({w:[0,1].map(()=>Array.from({length:14},(_,i)=>w*(1-.12*(i/13)**3))),bot});
 const COL=["#ff9f1c","#3ec6ff","#7ddf64","#ff8fc7","#b69cff","#ffe04d","#ff6b4a","#2fd6b5","#f4c9a0","#8fa8ff","#d7ef4f","#f2f2f2"];
@@ -19,5 +19,5 @@ const L=[{coupe:cp(.72,.98,1.2),genre:-1,skin:[236,190,160],hair:[70,42,28],clot
 {coupe:cp(.5,1.02),genre:-1,skin:[238,196,168],hair:[196,192,190],cloth:[196,60,60],out:court(1.38),line:raie(.84),lunettes:true,smile:.9},
 {genre:1,skin:[214,162,126],hair:[52,36,30],cloth:[110,70,170],out:rond(1.55),line:raie(.78),curl:.9,mous:.0},
 {coupe:cp(.95,.98,1.25,.2,.02),genre:-1,skin:[158,106,76],hair:[30,24,24],cloth:[30,140,130],out:court(1.6,1.1),line:raie(.82),bouc:.9,mous:.8}];
-const w={type:'image/webp',q:.86},r={};L.forEach((m,i)=>r[i+'.jpg']=rendu(m,{fond:COL[i]}));r['couronne.webp']=rendu({},{...w,seule:true});r['scene-1.webp']=rendu(L[4],{...w,size:420,couronne:true});r['scene-2.webp']=rendu(L[1],{...w,size:340});r['scene-3.webp']=rendu(L[8],{...w,size:340});return r});
+const w={type:'image/webp',q:.86},r={};for(const[i,c]of[[2,'carre-cote'],[3,'balaye'],[4,'garconne'],[7,'mi-long'],[11,'ebouriffe']])L[i].coif=c;for(const m of L)await prepare(m);L.forEach((m,i)=>r[i+'.jpg']=rendu(m,{fond:COL[i]}));r['couronne.webp']=rendu({},{...w,seule:true});r['scene-1.webp']=rendu(L[4],{...w,size:420,couronne:true});r['scene-2.webp']=rendu(L[1],{...w,size:340});r['scene-3.webp']=rendu(L[8],{...w,size:340});return r});
 for(const[k,v]of Object.entries(o))fs.writeFileSync(path.join(R,'avatars',k),Buffer.from(v.split(',')[1],'base64'));await b.close();s.close()});
