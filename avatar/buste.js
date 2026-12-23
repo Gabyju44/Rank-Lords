@@ -2,7 +2,7 @@
    Les volumes se fondent les uns dans les autres, puis on en tire une surface lisse avec ses ombres de contact.
    Unité : le rayon de la tête. Origine : entre les yeux. Coiffures et visage sont dessinés à la main, les mesures les ajustent. */
 import * as T from "./lib/three.module.min.js";
-export const VERSION=14; // à augmenter quand le rendu change : les avatars déjà faits se refont tout seuls
+export const VERSION=15; // à augmenter quand le rendu change : les avatars déjà faits se refont tout seuls
 /* Points du visage suivis : [repère gauche, repère droit, x, y, z du visage moyen]. Une personne = ses écarts à cette moyenne */
 export const PTS=[[10,10,0,0.657,-0.122],[152,152,0,-1.69,-0.122],[6,6,0,-0.105,0.073],[197,197,0,-0.199,0.149],[195,195,0,-0.283,0.226],[4,4,0,-0.482,0.349],[1,1,0,-0.571,0.329],[2,2,0,-0.681,0.127],[0,0,0,-0.873,0.113],[17,17,0,-1.187,0.042],[13,13,0,-0.947,0.038],[14,14,0,-1.07,0.014],[199,199,0,-1.507,-0.006],[109,338,0.255,0.651,-0.148],[67,297,0.477,0.617,-0.233],[103,332,0.686,0.541,-0.379],[54,284,0.833,0.42,-0.543],[21,251,0.932,0.261,-0.705],[127,356,1.005,-0.142,-0.982],[93,323,0.99,-0.573,-1.022],[58,288,0.899,-1.047,-0.89],[172,397,0.805,-1.238,-0.74],[136,365,0.7,-1.369,-0.579],[150,379,0.566,-1.483,-0.441],[149,378,0.452,-1.562,-0.331],[176,400,0.328,-1.627,-0.222],[50,280,0.685,-0.503,-0.204],[205,425,0.565,-0.619,-0.122],[187,411,0.76,-0.712,-0.291],[98,327,0.23,-0.637,0.013],[129,358,0.281,-0.546,-0.044],[33,263,0.605,-0.069,-0.296],[133,362,0.25,-0.079,-0.22],[159,386,0.447,-0.014,-0.195],[145,374,0.432,-0.105,-0.204],[70,300,0.788,0.147,-0.337],[105,334,0.567,0.272,-0.132],[107,336,0.201,0.243,-0.006],[61,291,0.404,-0.976,-0.177],[37,267,0.117,-0.858,0.101],[84,314,0.119,-1.175,0.029]];
 export const N=72; // directions mesurées autour du visage pour les cheveux
@@ -40,12 +40,13 @@ export const charge=nom=>formes[nom]?Promise.resolve(formes[nom]):fetch(new URL(
  const v=new DataView(u.buffer,u.byteOffset),n=[0,2,4].map(i=>v.getUint16(i,true)),b=[6,10,14].map(i=>v.getFloat32(i,true)),h=v.getFloat32(18,true),p=new Pate([0,0,0,h,h,h],h);p.n=n;p.b=b;p.d=Float32Array.from(new Int8Array(u.buffer,u.byteOffset+22),x=>x/127*.15);return formes[nom]=p});
 /* Coiffures de la bibliothèque : celles que le joueur peut choisir (m.coif), et celle que le sculpteur prend tout seul quand la photo s'y prête */
 export const COIFFURES=["court-meche","peigne","balaye","texture","arriere","ebouriffe","boucle-court","meches","couches","mi-long-h","piques","crete","tresses-collees","garconne","crans","carre","carre-frange","carre-raie","carre-cote","mi-long","retro","nuage","volume-boucle","rideau","long","long-frange","long-epais","long-ondule","long-balaye","tres-long","boucles-long","demi-attache","queue-haute","chignon","annees-50","gros-chignon","macarons","couettes"];
-const forme=m=>{if(m.coiffe&&!(m.sans||[]).includes("coiffe"))return null;if(m.coif)return m.coif;const K=m.coupe,cu=m.curl||0,lo=m.long;if(!K||cu>.6||cu>.35&&!lo)return null;if(cu>.35)return"boucles-long";
+const forme=m=>{if(m.coiffe&&!(m.sans||[]).includes("coiffe"))return null;if(m.coif)return m.coif;const K=m.coupe,no=m.noue&&m.genre>0,cu=no&&m.curl<.7?0:m.curl||0,lo=no?null:m.long;if(!K||cu>.6||cu>.35&&!lo)return null;if(cu>.35)return"boucles-long";
  const i=[1,2,3].filter(i=>K.b[i]),n=i.length,b=n?i.reduce((s,i)=>s+K.b[i],0)/n:1,h=n>1?i.reduce((s,i)=>s+K.t[i]-K.b[i],0)/n:0,ay=K.b[1]&&K.b[3]?abs((K.b[1]-K.b[3])+.6*(K.t[3]-K.t[1])):0,on=m.onde||0,H=m.genre<=0;
  if(lo){if(H&&on>.3)return null;if(b<.74)return lo.bot>-1.65?"carre-frange":"long-frange";
   if(on>.7)return lo.bot>-1.75?"nuage":ay>.25?"long-balaye":"long-ondule";if(on>.4)return lo.bot>-2?"volume-boucle":"rideau";
   if(ay>.12)return"carre-cote";if(lo.bot>-1.75)return h>.6?"carre-raie":"mi-long";return max(...lo.w[0],...lo.w[1])>1.6?"tres-long":h>.6?"long-epais":"long"}
- if(!H){if(K.c[2]>1.03){if(b<.74)return K.c[2]>1.2?"carre-frange":null;return on>.55&&K.c[2]>1.2?"crans":h<.4?null:ay<.06&&K.c[2]>1.2?"carre":"garconne"}return h>.55?"annees-50":null}
+ if(no)return max(...K.t)>2.15?"gros-chignon":b<.7&&n>1?"chignon":h>.62?"annees-50":null;
+ if(!H){if(K.c[2]>1.03){if(b<.74)return K.c[2]>1.2?"carre-frange":null;return on>.55&&K.c[2]>1.2?"crans":h<.4?null:ay<.06&&K.c[2]>1.2?"carre":"garconne"}return null}
  if(h<.55)return null;if(b<.7&&m.age<60)return"meches";if(K.c[2]>1.2)return"mi-long-h";if(on>.45||K.r>.02)return h>.72?"ebouriffe":"boucle-court";if(ay>.08)return h>.7?"balaye":"court-meche";return h>.75?"texture":h>.65?"peigne":null};
 export const prepare=m=>{const f=forme({...DEF,...m});return f?charge(f).catch(()=>{}):Promise.resolve()};
 /* Montures : contour du verre (rayon, 32 directions, 0 = côté tempe) */
@@ -143,12 +144,12 @@ function coiffure(m,t,tt){const fo=formes[forme(m)],o=(a,b)=>{let s=0,n=0;for(le
    M([C(26,72,.1),C(8,72,.3+.1*V2),C(-16,54,.32+.08*V2),C(-38,32,.2),C(-56,14,.16)],.25,.15,{strie:.3});M([C(34,80,.1),C(4,86,.34+.12*V2),C(-34,66,.36+.08*V2),C(-60,40,.24)],.25,.16,{strie:.3});M([C(24,64,.08),C(30,46,.2),C(48,26,.17),C(64,6,.13)],.2,.11,{strie:.28})}}
  else if(kh<.05){st="couronne";// dégarni : des cheveux seulement sur les côtés et derrière
   p.zone([-1.2,-.6,-1.3,1.2,.8,.35],(d,x,y,z)=>{const g=tt.nu.en(x,y,z);if(g>8)return d;const a=abs(x),e=ss(.0,.2,.52-y),pli=.02*pow(abs(cos(y*9+z*7)),.6);return smin(d,-smin(-(g-mix(.0,.11,e)-pli*e),-max(max(y-.55,z-.12+.25*y),-.38-y+max(0,z+.2)*.5),.07),.04)},0);}
- else if(court){st="ras";const hl=mix(.9,1.16,cl((kb-.95)/.5)),e=mix(.02,.07,cl(kh/.3));calotte(e,hl,mix(.84,.8,cl((kb-1)/.4)),-.18,.05);
+ else if(court&&!(m.noue&&F>.15)){st="ras";const hl=mix(.9,1.16,cl((kb-.95)/.5)),e=mix(.02,.07,cl(kh/.3));calotte(e,hl,mix(.84,.8,cl((kb-1)/.4)),-.18,.05);
   if(kh>.2&&!sousCoiffe)for(let r=0;r<3;r++)for(let i=0;i<7;i++){const a=(i-3+.5*(r%2))*23;M([C(a,[62,80,98][r],e),C(a*.95-4,[52,68,86][r],e+.05),C(a*.9-8,[42,56,74][r],e-.01)],.15,.05,{strie:.2})}}
- else if(frange){st="frange";calotte(.12,.78,.82,-.25);oreille(.08);
+ else if(frange&&!(m.noue&&F>.15)){st="frange";calotte(.12,.78,.82,-.25);oreille(.08);
   for(let i=0;i<9;i++){const a=(i-4)*40+180;M([C(a*.2,88,.12),C(a,58,.17),C(a,24,.13),C(a,-4,.08)],.27,.1,{strie:.22})}
   for(let i=0;i<7;i++){const a=(i-3)*20;M([C(14,86,.12+.06*V2),C(a*.6+4,60,.2+.08*V2),C(a*.95,38,.18),C(a-6,[14,17,12,15,11,15,13][i],.1)],.2,.095,{strie:.26})}}
- else if(F>.15){const bas=!K||K.c[2]>1.03;// femme, cheveux courts ou attachés
+ else if(F>.15){const bas=!m.noue&&(!K||K.c[2]>1.03);// femme, cheveux courts ou attachés
   if(bas){st="garçonne";calotte(.12,1.0,.8,-.4);for(const s of[1,-1])for(let i=0;i<4;i++){const a=[62,86,112,140][i];M([C(s*(a-26),58,.12),C(s*(a-4),30,.2),C(s*(a+2),2,.16),C(s*(a-8+i*3),-26,.05)],.22,.1,{strie:.26})}
    for(let i=0;i<3;i++)M([C((i-1)*40+180,70,.14),C((i-1)*42+180,30,.18),C((i-1)*40+180,-20,.05)],.3,.12);
    if(!sousCoiffe){M([C(34,56,.04),C(14,62,.24),C(-16,54,.3),C(-44,36,.24),C(-64,14,.14)],.23,.15,{strie:.3});M([C(38,72,.05),C(8,82,.28),C(-32,72,.32),C(-66,48,.24),C(-88,22,.13)],.26,.16,{strie:.3});M([C(34,60,.05),C(48,56,.18),C(66,36,.2),C(80,10,.12)],.23,.12,{strie:.28});M([C(30,86,.08),C(-20,98,.24),C(-90,74,.22),C(-124,40,.12)],.28,.15)}}
@@ -197,7 +198,7 @@ function couvre(m,t,tt,ch){const c=m.coiffe,p=new Pate([-2.05,-2.6,-2.05,2.05,2.
  return p}
 
 /* ---------- Le personnage ---------- */
-export function buste(m){m={...DEF,...m};if(m.sans)for(const k of m.sans)k==="barbe"?m.beard=m.bouc=m.mous=0:m[k]=k==="coiffe"?null:false;if(m.teint){const f=1.11**m.teint;m.skin=m.skin.map((x,i)=>cl(x*f+(f>1?(f-1)*[6,14,18][i]:0),20,252))}if(m.genre>0)m.beard=m.bouc=m.mous=0;
+export function buste(m){m={...DEF,...m};if(m.sans)for(const k of m.sans)k==="barbe"?m.beard=m.bouc=m.mous=0:m[k]=k==="coiffe"?null:false;if(m.teint){const f=1.11**m.teint;m.skin=m.skin.map((x,i)=>cl(x*f+(f>1?(f-1)*[6,14,18][i]:0),20,252))}if(m.genre>0){m.beard=m.bouc=m.mous=0;if(m.noue){m.long=null;if(m.curl<.7)m.curl=0}}
  const S=new T.Group,hd=new T.Group,t=traits(m),{F,H,vieux}=t,tt=tete(m,t),voile=m.coiffe?.t==="voile",ch=voile?null:coiffure(m,t,tt),co=m.coiffe?couvre(m,t,tt,ch):null,po=pilosite(m,t,tt),so=sourcils(m,t,tt),tas=[tt.p,ch?.p,co,po].filter(Boolean);S.add(hd);
  const pose=(g,mt,ou=hd)=>{const o=new T.Mesh(g,mt);o.castShadow=o.receiveShadow=true;ou.add(o);return o},uni=(c,o)=>new T.MeshPhysicalMaterial({color:c,roughness:.5,...o});
  // peau : base chaude, joues, nez et oreilles roses

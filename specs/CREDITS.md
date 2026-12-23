@@ -41,3 +41,7 @@ Packs « Hair 01, 02, 03 », https://static.makehumancommunity.org/assets/assetp
 | `nuage` | cortu_strawberry_cloud_hair | Cortu | CC0 |
 | `carre` | toigo_blunt_bob | Margaret Toigo | CC0 |
 | `carre-frange` | toigo_blunt_bob_with_bangs | Margaret Toigo | CC0 |
+
+## Apprentissage
+
+Le réseau homme/femme part de face-api (MIT, vladmandic d'après justadudewhohacks). Il a été réentraîné avec des photos d'[Open Images](https://storage.googleapis.com/openimages/web/index.html) (CC BY 2.0) et leurs annotations MIAP (CC BY 4.0). Aucune photo n'est dans ce dépôt, seulement les réglages du réseau.

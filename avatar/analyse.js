@@ -4,7 +4,7 @@ import{N,PTS}from"./buste.js";
 import{score}from"./appris.js";
 const ici=f=>new URL("./lib/"+f,import.meta.url).href,TAU=Math.PI*2,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 let outils;
-const allure=async()=>{const G=await import("./lib/genre.mjs");await G.tf.setBackend("cpu");await G.tf.ready();await G.nets.ageGenderNet.loadFromUri(new URL("./lib",import.meta.url).href);return G};
+const allure=async()=>{const G=await import("./lib/genre.mjs");await G.tf.setBackend("cpu");await G.tf.ready();await G.nets.ageGenderNet.loadFromUri(new URL("./lib/g2",import.meta.url).href);return G};
 export const charge=()=>outils||=(async()=>{const w={wasmLoaderPath:ici("vision_wasm_internal.js"),wasmBinaryPath:ici("vision_wasm_internal.wasm")};
  const f=await FaceLandmarker.createFromOptions(w,{baseOptions:{modelAssetPath:ici("face.task"),delegate:"CPU"},runningMode:"IMAGE",numFaces:4,minFaceDetectionConfidence:.4,outputFaceBlendshapes:true});
  const[g,h,q]=await Promise.all([allure().catch(()=>null),...["hair.tflite","personne.tflite"].map(n=>ImageSegmenter.createFromOptions(w,{baseOptions:{modelAssetPath:ici(n),delegate:"CPU"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true}))]);return{f,h,q,g}})().catch(e=>{outils=null;throw e});
@@ -20,7 +20,7 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  // repère du visage : x vers la droite, y vers le haut, unité = demi-largeur ; centré entre les tempes
  const c0=(P(234)[0]+P(454)[0])/2-o[0],loc=i=>{const[x,y]=P(i),X=x-o[0],Y=y-o[1];return[(X*co+Y*si)/u,-(-X*si+Y*co)/u]},cx=(loc(234)[0]+loc(454)[0])/2,L=i=>{const q=loc(i);return[q[0]-cx,q[1]]};
  // allure féminine (+1) ou masculine (-1), pour marquer les traits du personnage ; 0 si le modèle manque ou hésite
- let genre=0,age=30,tg=0;if(G)try{let t=0;const mx=(P(234)[0]+P(454)[0]+P(10)[0]+P(152)[0])/4,my=(P(234)[1]+P(454)[1]+P(10)[1]+P(152)[1])/4;for(const[s,w]of[[1.15,.65],[1.35,.35]]){const c=document.createElement("canvas");c.width=c.height=160;const g=c.getContext("2d"),k=80/(u*s);g.translate(80,80);g.scale(k,k);g.rotate(-rot);g.drawImage(img,-mx,-my);const v=await G.nets.ageGenderNet.predictAgeAndGender(c);if(s<1.2)age=Math.round(v.age);t+=w*(v.gender==="female"?v.genderProbability:1-v.genderProbability)}genre=cl((t-.5)*4,-1,1);tg=t}catch(e){console.warn("allure",e)}
+ let genre=0,age=30,tg=0;if(G)try{let t=0;const mx=(P(234)[0]+P(454)[0]+P(10)[0]+P(152)[0])/4,my=(P(234)[1]+P(454)[1]+P(10)[1]+P(152)[1])/4;for(const[s,w]of[[1.15,.5],[1.35,.3],[1.8,.2]]){const c=document.createElement("canvas");c.width=c.height=160;const g=c.getContext("2d"),k=80/(u*s);g.translate(80,80);g.scale(k,k);g.rotate(-rot);g.drawImage(img,-mx,-my);const v=await G.nets.ageGenderNet.predictAgeAndGender(c);if(s<1.2)age=Math.round(v.age);const f=cl(v.gender==="female"?v.genderProbability:1-v.genderProbability,.001,.999);t+=w*Math.log(f/(1-f))}tg=t;genre=cl(t*.5,-1,1)}catch(e){console.warn("allure",e)}
  // écarts au visage moyen, dans un repère 3D attaché à la tête : la photo peut être un peu de travers
  const pts=(()=>{const Q=i=>[p[i].x*W,-p[i].y*Hh,-p[i].z*W],mn=(a,b)=>a.map((v,i)=>v-b[i]),d=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],un=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},xx=un(mn(Q(454),Q(234)));let yy=mn(Q(10),Q(152));yy=un(mn(yy,xx.map(v=>v*d(xx,yy))));const zz=[xx[1]*yy[2]-xx[2]*yy[1],xx[2]*yy[0]-xx[0]*yy[2],xx[0]*yy[1]-xx[1]*yy[0]],O=Q(168),e=Math.hypot(...mn(Q(454),Q(234)))/2,f=i=>{const q=mn(Q(i),O);return[d(q,xx)/e,d(q,yy)/e,d(q,zz)/e]};
   return PTS.flatMap(([l,r,x,y,z])=>{const a=f(l),b=f(r);return[l===r?0:(b[0]-a[0])/2-x,(a[1]+b[1])/2-y,(a[2]+b[2])/2-z].map(v=>Math.round(v*1e3)/1e3)})})();
@@ -55,9 +55,11 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  const yeux=()=>{const nx=14,ny=6,c=.15,v=new Float32Array(nx*ny*8),oy=(L(33)[1]+L(263)[1]+L(133)[1]+L(362)[1])/4,p=1/K;for(let y=oy-.5+p/2;y<oy+.4;y+=p)for(let x=-1.05+p/2;x<1.05;x+=p){const k=au(Y(y))*S+au(X(x));if(k<S||k>=S*S-S-1)continue;const gx=G1[k+1]-G1[k-1],gy=G1[k+S]-G1[k-S],m=Math.sqrt(Math.hypot(gx,gy)),a=((Math.atan2(gy,gx)/Math.PI+1)%1)*8,b=Math.floor(a)%8,f=a-Math.floor(a),q=(Math.min(ny-1,Math.floor((y-oy+.5)/c))*nx+Math.min(nx-1,Math.floor((x+1.05)/c)))*8;v[q+b]+=m*(1-f);v[q+(b+1)%8]+=m*f}
   let n=0;for(const q of v)n+=q*q;n=Math.sqrt(n/v.length)||1;return Array.from(v,q=>q/n)};
  const bas3=()=>{const nx=10,ny=8,y0=L(2)[1],y1=L(152)[1]-.25,v=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let n=0,a=0,b=0,c=0,e=0;for(let v=.1;v<1;v+=.2)for(let u=.1;u<1;u+=.2){const x=-1+(i+u)/nx*2,y=mix(y0,y1,(j+v)/ny),q=C(x,y),l=lum(q),k=Math.max(S,Math.min(S*S-S-1,au(Y(y))*S+au(X(x))));n++;a+=l;b+=q[0]-q[1];c+=q[1]-q[2];e+=Math.abs(G1[k+1]-G1[k-1])+Math.abs(G1[k+S]-G1[k-S])}v.push(Math.min(2,a/n/Ls),b/n/Ls,c/n/Ls,Math.min(1,e/n/Ls))}return v};
- const fy=yeux(),fb=bas3();const pl_=score("lun",fy),ps_=score("sol",fy),pb_=score("bar",fb); // lunettes, verres foncés, barbe : plus c'est grand, plus c'est sûr
- // homme ou femme : le modèle seul prend trop de femmes pour des hommes ; correction réglée sur 417 adultes (94 % de justes)
- if(tg){const q=cl(tg,.001,.999);genre=cl((1.2*Math.log(q/(1-q))-.33*cl(pb_,-4,4)+.75)*.8,-1,1)}
+ // où sont les cheveux autour du visage (oreilles, cou, dessus), les deux côtés réunis : sert à voir s'ils sont attachés
+ const tour_=()=>{const v=[];for(let j=0;j<13;j++)for(let i=0;i<6;i++){const m=[1,-1].map(s=>{let a=0,n=0;for(let y=-2.05+j*.3;y<-1.75+j*.3;y+=.06)for(let x=i*.3+.03;x<i*.3+.3;x+=.06)if(dans(s*x,y)){a+=H(s*x,y);n++}return n>8?a/n:null}),l=m.filter(q=>q!==null);v.push(l.length?(l[0]+l[l.length-1])/2:.3,l.length?Math.min(...l):.2)}return v};
+ const att=score("att",tour_());const fy=yeux(),fb=bas3();const pl_=score("lun",fy),ps_=score("sol",fy),pb_=score("bar",fb); // lunettes, verres foncés, barbe : plus c'est grand, plus c'est sûr
+ // homme ou femme : le réseau, réentraîné sur 7 800 visages (specs/CREDITS.md), puis une barbe bien nette tranche les cas serrés
+ if(tg)genre=cl((tg+.15-.15*cl(pb_-1,0,3))*.5,-1,1);
  // cheveux : silhouette et ligne d'implantation, direction par direction
  const chin=-L(152)[1],out=[],line=[],coupe=[];let hp=[];
  for(let i=0;i<N;i++){const t=i/N*TAU,cs=Math.cos(t),sn=Math.sin(t);let far=0,near=0,gap=0,edge=false;for(let r=.3;r<2.9;r+=.03){const x=cs*r,y=sn*r;if(!dans(x,y)){edge=r>.8;break}if(H(x,y)>.5){if(!near)near=r;far=r;gap=0}else if(near&&(gap+=.03)>.24)break}
@@ -72,6 +74,8 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  // cheveux longs : largeur de chaque côté, sous les oreilles
  let long=null;const bas=[0,0];for(const[k,s]of[[0,1],[1,-1]])for(let y=-.6;y>-2.5;y-=.05){let n=0;for(let x=.45;x<1.9;x+=.05)n+=H(s*x,y)>.5;if(n>2)bas[k]=y;else if(y<bas[k]-.25)break}
  const bot=Math.min(...bas);if(!chauve&&(Math.max(...bas)<-1||genre>0&&bot<-1.5)){const w=[0,1].map(k=>Array.from({length:14},(_,i)=>{const y=-.05-(i/13)*(-.05-bot),s=k?-1:1;let m=0;for(let x=.4;x<2;x+=.04)if(H(s*x,y)>.5)m=x;return m||(bas[k]>-1?.55:.85)}));long={w:w.map(v=>v.map((_,i)=>cl((v[Math.max(0,i-1)]+v[i]*2+v[Math.min(13,i+1)])/4,.55,1.7))),bot:cl(bot,-2.4,-1.1)}}
+ // cheveux attachés : ce qui dépasse dans le cou est du fond, une oreille ou une mèche
+ const noue=att>.45;if(noue&&genre>0)long=null;
  // visage tourné : on rétablit la symétrie ; cheveux courts : rien sous les oreilles
  const tour=cl((Math.abs(L(4)[0])-.1)*4);{const sy=v=>v.map((q,i)=>mix(q,(q+v[(N/2-i+N)%N])/2,tour)),a=sy(out),b=sy(line);a.forEach((v,i)=>{out[i]=v;line[i]=b[i]});if(genre<.3&&tour>.6)long=null;if(!long)out.forEach((v,i)=>{const s=Math.sin(i/N*TAU);if(s<-.3)out[i]=0;else if(s<.3)out[i]=Math.min(v,mix(1.12,1.5,(s+.3)/.6))})}
  hp.sort((a,b)=>lum(a)-lum(b));const br=[...zone(...L(105),.06),...zone(...L(334),.06)].sort((a,b)=>lum(a)-lum(b)),brow=median(br.slice(0,br.length*.4))||[60,40,30];
@@ -161,5 +165,5 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
   let r=0;const ct=[];for(let x=-.7;x<=.7;x+=.05){let z=0;for(let y=2.5;y>.4;y-=.02)if(H(x,y)>.5){z=y;break}ct.push(z)}for(let i=2;i<ct.length-2;i++)if(ct[i])r+=Math.abs(ct[i]-(ct[i-2]+ct[i-1]+ct[i+1]+ct[i+2])/4);const q=v=>Math.round(v*1e3)/1e3;
   return{b:b.map(q),t:t.map(q),c:c.map(v=>q(Math.min(...v)||Math.max(...v))),k:q(n?k/n:1),r:q(r/ct.length)}})();
  // on garde les écarts de chacun autour d'un visage moyen, sans les caricaturer
- return{pts,coupe:coupeC,age,dents,col,genre:gris&&genre<.9||pb_>4?Math.min(genre,-.6):genre,skin:teint(cor(peauE)),hair:cor(hair),poil:cor(poils),barbeL,...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,onde,coiffe,beard,bouc,mous,
+ return{pts,coupe:coupeC,age,dents,col,genre:gris&&genre<.9||pb_>4?Math.min(genre,-.6):genre,skin:teint(cor(peauE)),hair:cor(hair),poil:cor(poils),barbeL,...(cloth?{cloth}:{}),iris,lunettes,out:chauve?out.map(()=>0):lisse(out,4),line:lisse(line,3),long,curl,onde,noue,coiffe,beard,bouc,mous,
   eyeO:cl(((D(159,145)+D(386,374))/2/((D(33,133)+D(362,263))/2)-.16)/.24),browT:cl(ep.reduce((a,b)=>a+b)/4*.55,.03,.09),brow:cor(lunettes&&Math.max(...lunettes.col)-Math.min(...lunettes.col)>60&&Math.max(...brow)-Math.min(...brow)>75?hair:brow),tour,smile:cl(.3+(B("mouthSmileLeft")+B("mouthSmileRight"))*.5)}}
