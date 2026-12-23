@@ -106,6 +106,8 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  // le détecteur appris tranche : une ombre n'est pas une barbe, et une barbe claire en est une
  if(pb_<.3)beard=bouc=mous=0;else if(Math.max(beard,bouc,mous)<.45){const a=cj/Ls,b=me,c=mo/Ls+.06,n=Math.min(a,b,c),q=n<.55||pb_>1.2&&n<.7?cl(.42+pb_*.12,.42,.75):.33; // peu foncé : barbe de quelques jours
   if(n===c)mous=q;else if(n===b)bouc=q;else beard=q;if(pb_>2)beard=Math.max(beard,q)}
+ // indices faibles et poils peu foncés : barbe de quelques jours, sans relief
+ if(pb_<1.6){const f=(v,k)=>k>.5?Math.min(v,.33):v;beard=f(beard,cj/Ls);bouc=f(bouc,me);mous=f(mous,mo/Ls)}
  const fonce=(z,k=.45)=>median(z.sort((a,b)=>lum(a)-lum(b)).slice(0,Math.ceil(z.length*k)));
  const pl=[mous>.3&&fonce([...zone(...L(164),.05),...zone(...L(92),.04),...zone(...L(322),.04)]),bouc>.3&&fonce(zone(L(152)[0],L(152)[1]+.12,.07)),beard>.5&&fonce([...zone(...L(170),.06),...zone(...L(395),.06)])].filter(Boolean);
  // barbe grise ou blanche : elle n'est pas sombre, mais elle n'a plus la couleur de la peau ; et longueur sous le menton
