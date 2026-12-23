@@ -59,10 +59,12 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  // homme ou femme : le modèle seul prend trop de femmes pour des hommes ; correction réglée sur 417 adultes (94 % de justes)
  if(tg){const q=cl(tg,.001,.999);genre=cl((1.2*Math.log(q/(1-q))-.33*cl(pb_,-4,4)+.75)*.8,-1,1)}
  // cheveux : silhouette et ligne d'implantation, direction par direction
- const chin=-L(152)[1],out=[],line=[];let hp=[];
+ const chin=-L(152)[1],out=[],line=[],coupe=[];let hp=[];
  for(let i=0;i<N;i++){const t=i/N*TAU,cs=Math.cos(t),sn=Math.sin(t);let far=0,near=0,gap=0,edge=false;for(let r=.3;r<2.9;r+=.03){const x=cs*r,y=sn*r;if(!dans(x,y)){edge=r>.8;break}if(H(x,y)>.5){if(!near)near=r;far=r;gap=0}else if(near&&(gap+=.03)>.24)break}
-  if(edge&&near&&far>.9)far=Math.max(far,1.32);if(far<.95)near=far=0;out.push(far?cl(far,1.05,2):0);line.push(far?cl(near,.4,1.15):1.15)}
+  coupe.push(!near&&!dans(cs*1.18,sn*1.18));if(edge&&near&&far>.9)far=Math.max(far,1.32);if(far<.95)near=far=0;out.push(far?cl(far,1.05,2):0);line.push(far?cl(near,.4,1.15):1.15)}
  for(let x=-2;x<=2;x+=.05)for(let y=-2.6;y<=2;y+=.05)if(dans(x,y)&&Math.min(H(x,y),H(x+.1,y),H(x-.1,y),H(x,y+.1),H(x,y-.1))>.85)hp.push(C(x,y));
+ // selfie coupé en haut : on ne voit pas le crâne, ce n'est pas une raison pour le rendre chauve
+ if(coupe.filter((v,i)=>v&&Math.sin(i/N*TAU)>.3).length>N*.14)coupe.forEach((v,i)=>{if(v&&Math.sin(i/N*TAU)>-.05){out[i]=genre>0?1.36:1.28;line[i]=.86}});
  // quelques cheveux mal vus sur les côtés : on relie, sinon il reste une houppette
  if(out.filter((v,i)=>v>0&&Math.sin(i/N*TAU)>.3).length>N*.13)out.forEach((v,i)=>{if(!v&&Math.sin(i/N*TAU)>-.02){out[i]=1.1;line[i]=.98}});
  const lisse=(v,k=2)=>v.map((_,i)=>{let s=0,n=0;for(let d=-k;d<=k;d++){const w=k+1-Math.abs(d);s+=v[(i+d+N)%N]*w;n+=w}return s/n});
@@ -79,7 +81,7 @@ export async function analyse(img){const{f,h,q,g:G}=await charge();
  let coiffe=null;{const Pe=(x,y)=>{const i=Math.floor(X(x)/S*pe.w),j=Math.floor(Y(y)/S*pe.h);return i<0||j<0||i>=pe.w||j>=pe.h?0:pe.d[j*pe.w+i]},tissu=(x,y)=>dans(x,y)&&Pe(x,y)>.6&&H(x,y)<.4&&brut[au(Y(y)/S*mh)*mw+au(X(x)/S*mw)]<.45;
   const pc=[];let n=0,che=0;for(let t=40;t<=140;t+=5)for(let r=1.03;r<1.32;r+=.04){const x=Math.cos(t/180*Math.PI)*r,y=Math.sin(t/180*Math.PI)*r;if(!dans(x,y))continue;n++;che+=r>1.1&&H(x,y)>.5;if(tissu(x,y))pc.push(C(x,y))}
   const ct=pc.length>n*.5&&n>60&&che<n*.22&&median(pc),ec=(a,b)=>{const k=lum(b)/max1(lum(a));return Math.hypot(...a.map((q,i)=>q*Math.max(.75,Math.min(1.35,k))-b[i]))/max1(lum(b))};
-  if(ct&&ec(ct,skin)>.2){let bas=.62;for(let y=1.15;y>.25;y-=.03){const l=[-.2,-.1,0,.1,.2].filter(x=>ec(C(x,y),ct)<ec(C(x,y),skin)).length;if(l<3){bas=y+.03;break}bas=y}
+  if(ct&&ec(ct,skin)>.27){let bas=.62;for(let y=1.15;y>.25;y-=.03){const l=[-.2,-.1,0,.1,.2].filter(x=>ec(C(x,y),ct)<ec(C(x,y),skin)).length;if(l<3){bas=y+.03;break}bas=y}
    let haut=1.2;for(let y=1.2;y<2.4;y+=.04)if([-.25,0,.25].some(x=>tissu(x,y)))haut=y;else break;
    // largeur du tissu à une hauteur : un chapeau a des bords larges puis une calotte étroite, un turban reste large
    const la=y=>{let t=0;for(const s of[-1,1]){let m=.6;for(let x=.6;x<2.1;x+=.05)if(tissu(s*x,y)||tissu(s*x,y+.04))m=x;t+=m/2}return t},bord=Math.max(...[-.1,-.02,.06,.14,.22].map(d=>la(bas+d))),mil=la(Math.min(bas+.62,haut-.12));
